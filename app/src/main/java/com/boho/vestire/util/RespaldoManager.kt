@@ -122,8 +122,9 @@ class RespaldoManager(
                 .openDatabase(File(temp, "boho.db").path, null, SQLiteDatabase.OPEN_READONLY)
                 .use { it.version }
             val versionActual = db.openHelper.readableDatabase.version
-            if (versionRespaldo != versionActual) {
-                return@withContext "Este respaldo es de otra versión de la app y no se puede restaurar aquí."
+            // Un respaldo viejo SÍ se puede restaurar: al reiniciar, la app lo actualiza sola.
+            if (versionRespaldo > versionActual) {
+                return@withContext "Este respaldo viene de una versión más nueva de la app. Actualiza la app e inténtalo de nuevo."
             }
 
             db.close()

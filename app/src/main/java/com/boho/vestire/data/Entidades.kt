@@ -37,7 +37,9 @@ data class Cliente(
 data class Producto(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val nombre: String,
-    val fotoPath: String? = null,
+    val fotoPath: String? = null,    // foto principal (la que se ve en las listas)
+    val foto2: String? = null,       // fotos extra (máximo 3 en total)
+    val foto3: String? = null,
     val precioCompra: Long,          // lo que pagó ella
     val porcentaje: Int,             // % usado para sugerir el precio
     val precioVenta: Long,           // precio al que quiere vender

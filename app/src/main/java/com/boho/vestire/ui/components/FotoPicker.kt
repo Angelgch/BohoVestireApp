@@ -40,7 +40,13 @@ fun rememberFotoPicker(onFoto: (Uri) -> Unit): FotoPicker {
 }
 
 @Composable
-fun DialogoFoto(picker: FotoPicker, tieneFoto: Boolean, onQuitar: () -> Unit, onCerrar: () -> Unit) {
+fun DialogoFoto(
+    picker: FotoPicker,
+    tieneFoto: Boolean,
+    onQuitar: () -> Unit,
+    onCerrar: () -> Unit,
+    onHacerPrincipal: (() -> Unit)? = null,
+) {
     val c = Boho.colors
     AlertDialog(
         onDismissRequest = onCerrar,
@@ -50,6 +56,9 @@ fun DialogoFoto(picker: FotoPicker, tieneFoto: Boolean, onQuitar: () -> Unit, on
             Column {
                 TextButton(onClick = { onCerrar(); picker.tomarFoto() }) { Text("Tomar foto", color = c.ink) }
                 TextButton(onClick = { onCerrar(); picker.elegirDeGaleria() }) { Text("Elegir de la galería", color = c.ink) }
+                if (onHacerPrincipal != null) {
+                    TextButton(onClick = { onCerrar(); onHacerPrincipal() }) { Text("Poner como foto principal", color = c.ink) }
+                }
                 if (tieneFoto) TextButton(onClick = { onCerrar(); onQuitar() }) { Text("Quitar foto", color = c.debt) }
             }
         },
