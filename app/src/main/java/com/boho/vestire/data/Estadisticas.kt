@@ -1,0 +1,104 @@
+package com.boho.vestire.data
+
+import java.time.DayOfWeek
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.temporal.TemporalAdjusters
+
+enum class Periodo(val etiqueta: String) { SEMANA("Semana"), MES("Mes"), ANIO("Año") }
+
+/** Una barra del gráfico: lo gastado en compras y lo cobrado en pagos dentro de un tramo (día, semana o mes). */
+data class Barra(val etiqueta: String, val gastado: Long, val cobrado: Long)
+
+data class ResumenPeriodo(
+    val titulo: String,
+    val barras: List<Barra>,
+    val totalGastado: Long,                    // compras de productos hechas en el período
+    val totalCobrado: Long,                    // pagos recibidos en el período
+    val ganancia: Long,                        // (precio vendido - precio compra) de lo vendido en el período
+    val porProducto: List<Pair<String, Long>>, // ganancia por producto, de mayor a menor
+    val porCliente: List<Pair<String, Long>>,  // ganancia por cliente, de mayor a menor
+)
+
+private val MESES = listOf("Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre")
+private val MESES_CORTOS = listOf("Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic")
+private val DIAS_SEMANA = listOf("L", "M", "M", "J", "V", "S", "D")
+
+private data class Tramo(val etiqueta: String, val desde: LocalDate, val hasta: LocalDate) // hasta NO incluido
+
+/**
+ * Calcula todo lo que muestran Inicio y Gráficos.
+ * `desplazamiento`: 0 = período actual, -1 = el anterior, -2 = el anterior a ese, etc.
+ */
+fun calcularResumen(
+    periodo: Periodo,
+    desplazamiento: Int,
+    productos: List<Producto>,
+    pagos: List<Pago>,
+    nombresClientes: Map<Long, String>,
+    hoy: LocalDate = LocalDate.now(),
+): ResumenPeriodo {
+    val zona = ZoneId.systemDefault()
+    fun dia(ms: Long): LocalDate = Instant.ofEpochMilli(ms).atZone(zona).toLocalDate()
+
+    val (titulo, tramos) = when (periodo) {
+        Periodo.SEMANA -> {
+            val lunes = hoy.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).plusWeeks(desplazamiento.toLong())
+            val domingo = lunes.plusDays(6)
+            val t = "Semana del ${lunes.dayOfMonth} ${MESES_CORTOS[lunes.monthValue - 1].lowercase()} " +
+                    "al ${domingo.dayOfMonth} ${MESES_CORTOS[domingo.monthValue - 1].lowercase()}"
+            t to List(7) { i -> Tramo(DIAS_SEMANA[i], lunes.plusDays(i.toLong()), lunes.plusDays(i + 1L)) }
+        }
+        Periodo.MES -> {
+            val primero = hoy.withDayOfMonth(1).plusMonths(desplazamiento.toLong())
+            val fin = primero.plusMonths(1)
+            val lista = mutableListOf<Tramo>()
+            var inicio = primero
+            while (inicio.isBefore(fin)) {
+                val siete = inicio.plusDays(7)
+                val hasta = if (siete.isAfter(fin)) fin else siete
+                lista += Tramo("${inicio.dayOfMonth}-${hasta.minusDays(1).dayOfMonth}", inicio, hasta)
+                inicio = hasta
+            }
+            "${MESES[primero.monthValue - 1]} ${primero.year}" to lista.toList()
+        }
+        Periodo.ANIO -> {
+            val anio = hoy.year + desplazamiento
+            "$anio" to List(12) { m ->
+                val desde = LocalDate.of(anio, m + 1, 1)
+                Tramo(MESES_CORTOS[m], desde, desde.plusMonths(1))
+            }
+        }
+    }
+
+    val desde = tramos.first().desde
+    val hasta = tramos.last().hasta
+    fun enRango(d: LocalDate) = !d.isBefore(desde) && d.isBefore(hasta)
+    fun enTramo(d: LocalDate, t: Tramo) = !d.isBefore(t.desde) && d.isBefore(t.hasta)
+
+    val barras = tramos.map { t ->
+        Barra(
+            t.etiqueta,
+            gastado = productos.filter { enTramo(dia(it.creadoEn), t) }.sumOf { it.precioCompra },
+            cobrado = pagos.filter { enTramo(dia(it.fecha), t) }.sumOf { it.monto },
+        )
+    }
+
+    val vendidos = productos.filter { p ->
+        p.clienteId != null && p.precioVendido != null && p.fechaVenta?.let { enRango(dia(it)) } == true
+    }
+    fun gananciaDe(p: Producto) = (p.precioVendido ?: 0L) - p.precioCompra
+
+    return ResumenPeriodo(
+        titulo = titulo,
+        barras = barras,
+        totalGastado = barras.sumOf { it.gastado },
+        totalCobrado = barras.sumOf { it.cobrado },
+        ganancia = vendidos.sumOf { gananciaDe(it) },
+        porProducto = vendidos.map { it.nombre to gananciaDe(it) }.sortedByDescending { it.second }.take(5),
+        porCliente = vendidos.groupBy { it.clienteId }
+            .map { (id, lista) -> (nombresClientes[id] ?: "Cliente") to lista.sumOf { gananciaDe(it) } }
+            .sortedByDescending { it.second }.take(5),
+    )
+}
