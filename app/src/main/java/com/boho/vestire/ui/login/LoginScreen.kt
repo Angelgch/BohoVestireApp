@@ -19,6 +19,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.boho.vestire.BohoApplication
 import com.boho.vestire.R
+import com.boho.vestire.seguridad.Huella
 import com.boho.vestire.seguridad.ResultadoLogin
 import com.boho.vestire.ui.components.BohoButton
 import com.boho.vestire.ui.components.BohoTextField
@@ -66,6 +69,28 @@ fun LoginScreen() {
                 is ResultadoLogin.Bloqueado -> { error = "Demasiados intentos. Espera ${r.segundos} segundos."; clave = "" }
             }
             ocupado = false
+        }
+    }
+
+    // Huella: si está activada, se pide sola al aparecer el login y también hay un botón
+    val context = LocalContext.current
+    val huellaActiva by app.ajustes.huella.collectAsState()
+    val huellaDisponible = remember { Huella.disponible(context) }
+    val puedeUsarHuella = huellaActiva && huellaDisponible
+    var yaPidioHuella by rememberSaveable { mutableStateOf(false) }
+
+    fun pedirHuella() {
+        Huella.pedir(
+            context, "Entrar a Boho Vestire", "Pon tu dedo en el lector", "Usar contraseña",
+            alExito = { app.sesion.iniciar() },
+            alFallar = { mensaje -> if (mensaje != null) error = mensaje },
+        )
+    }
+
+    LaunchedEffect(puedeUsarHuella) {
+        if (puedeUsarHuella && !yaPidioHuella) {
+            yaPidioHuella = true
+            pedirHuella()
         }
     }
 
@@ -98,6 +123,7 @@ fun LoginScreen() {
             )
             error?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = c.debt) }
             BohoButton(if (ocupado) "Entrando…" else "Entrar", ::entrar, Modifier.fillMaxWidth())
+            if (puedeUsarHuella) BohoButton("Entrar con huella", ::pedirHuella, Modifier.fillMaxWidth(), relleno = false)
         }
     }
 }

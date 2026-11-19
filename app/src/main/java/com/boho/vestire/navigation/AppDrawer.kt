@@ -42,6 +42,9 @@ fun AppDrawerContent(
     onNavigate: (Screen) -> Unit,
     onToggleStyle: () -> Unit,
     onTogglePrivado: () -> Unit,
+    huellaDisponible: Boolean,
+    huellaActiva: Boolean,
+    onToggleHuella: () -> Unit,
     onLogout: () -> Unit,
 ) {
     val c = Boho.colors
@@ -69,6 +72,9 @@ fun AppDrawerContent(
             Text(textoRespaldo, style = MaterialTheme.typography.labelSmall, color = c.mute)
             Spacer(Modifier.size(8.dp))
             DrawerItem(if (privado) "Modo privado: activado" else "Modo privado: desactivado", privado, onTogglePrivado)
+            if (huellaDisponible) {
+                DrawerItem(if (huellaActiva) "Entrar con huella: activado" else "Entrar con huella: desactivado", huellaActiva, onToggleHuella)
+            }
             DrawerItem("Estilo: ${style.label} (tocar para cambiar)", false, onToggleStyle)
             Spacer(Modifier.weight(1f))
             OutlinedButton(onClick = onLogout, modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)) {

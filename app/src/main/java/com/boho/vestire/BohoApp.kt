@@ -8,6 +8,7 @@ import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -16,6 +17,7 @@ import androidx.navigation.compose.rememberNavController
 import com.boho.vestire.navigation.AppDrawerContent
 import com.boho.vestire.navigation.AppNavHost
 import com.boho.vestire.navigation.Screen
+import com.boho.vestire.seguridad.Huella
 import com.boho.vestire.ui.components.BohoTopBar
 import com.boho.vestire.ui.login.LoginScreen
 import com.boho.vestire.ui.theme.AppStyle
@@ -40,6 +42,9 @@ fun BohoApp() {
 @Composable
 private fun ContenidoPrincipal(app: BohoApplication, estilo: AppStyle) {
     val ultimoRespaldo by app.ajustes.ultimoRespaldo.collectAsState()
+    val context = LocalContext.current
+    val huellaActiva by app.ajustes.huella.collectAsState()
+    val huellaDisponible = remember { Huella.disponible(context) }
     val navController = rememberNavController()
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
@@ -65,6 +70,20 @@ private fun ContenidoPrincipal(app: BohoApplication, estilo: AppStyle) {
                     app.ajustes.setEstilo(if (estilo == AppStyle.LOGO) AppStyle.CALIDO.name else AppStyle.LOGO.name)
                 },
                 onTogglePrivado = { app.ajustes.setModoPrivado(!Privacidad.activo) },
+                huellaDisponible = huellaDisponible,
+                huellaActiva = huellaActiva,
+                onToggleHuella = {
+                    if (huellaActiva) {
+                        app.ajustes.setHuella(false)
+                    } else {
+                        // se confirma con la huella antes de activarla
+                        Huella.pedir(
+                            context, "Activar huella", "Confirma con tu huella", "Cancelar",
+                            alExito = { app.ajustes.setHuella(true) },
+                            alFallar = { },
+                        )
+                    }
+                },
                 onLogout = { app.sesion.cerrar() },
             )
         },

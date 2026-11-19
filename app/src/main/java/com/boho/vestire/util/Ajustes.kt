@@ -36,6 +36,15 @@ class Ajustes(context: Context) {
         _ultimoRespaldo.value = ahora
     }
 
+    // ---- Entrar con huella ----
+    private val _huella = MutableStateFlow(prefs.getBoolean("huella", false))
+    val huella: StateFlow<Boolean> = _huella.asStateFlow()
+
+    fun setHuella(valor: Boolean) {
+        prefs.edit().putBoolean("huella", valor).apply()
+        _huella.value = valor
+    }
+
     // ---- Estilo visual (se guarda el nombre: "LOGO", "CALIDO"...) ----
     private val _estilo = MutableStateFlow(prefs.getString("estilo", "LOGO") ?: "LOGO")
     val estilo: StateFlow<String> = _estilo.asStateFlow()

@@ -129,10 +129,12 @@ fun DashboardScreen(
             TarjetaDato("Ganancia este mes", d.gananciaMes, if (d.gananciaMes < 0) c.debt else c.ink, Modifier.weight(1f))
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            BohoButton("+ Producto", onNuevoProducto, Modifier.weight(1f), relleno = false)
-            BohoButton("+ Cliente", onNuevoCliente, Modifier.weight(1f), relleno = false)
-            BohoButton("Registrar pago", { elegirCliente = true }, Modifier.weight(1.3f))
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                BohoButton("+ Producto", onNuevoProducto, Modifier.weight(1f), relleno = false)
+                BohoButton("+ Cliente", onNuevoCliente, Modifier.weight(1f), relleno = false)
+            }
+            BohoButton("Registrar pago", { elegirCliente = true }, Modifier.fillMaxWidth())
         }
 
         Column(Modifier.fillMaxWidth().tarjeta().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
