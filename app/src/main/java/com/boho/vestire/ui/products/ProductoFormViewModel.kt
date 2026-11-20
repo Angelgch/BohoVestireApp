@@ -30,6 +30,7 @@ data class ProductoFormState(
     val porcentaje: String = "",
     val venta: String = "",
     val categoriaId: Long? = null,
+    val creadoEn: Long = 0L, // cuándo se registró (para contar los días en stock)
     val ventaManual: Boolean = false, // true = ella escribió el precio; ya no lo recalculamos
     val error: String? = null,
     val puedeVender: Boolean = false, // producto ya guardado y todavía en stock
@@ -69,7 +70,7 @@ class ProductoFormViewModel(
                         compra = centimosATexto(p.precioCompra), porcentaje = p.porcentaje.toString(),
                         venta = centimosATexto(p.precioVenta), ventaManual = true,
                         puedeVender = p.clienteId == null, yaVendido = p.clienteId != null,
-                        categoriaId = p.categoriaId,
+                        categoriaId = p.categoriaId, creadoEn = p.creadoEn,
                     )
                 }
             }

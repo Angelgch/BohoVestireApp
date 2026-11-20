@@ -52,8 +52,11 @@ import com.boho.vestire.ui.components.BohoChip
 import com.boho.vestire.ui.components.BohoTextField
 import com.boho.vestire.ui.components.FotoImagen
 import com.boho.vestire.ui.theme.Boho
+import com.boho.vestire.util.DIAS_ALERTA_STOCK
+import com.boho.vestire.util.diasEnStock
 import com.boho.vestire.util.formatSoles
 import com.boho.vestire.util.porcentajeGanancia
+import com.boho.vestire.util.textoDiasEnStock
 import kotlinx.coroutines.launch
 
 @Composable
@@ -70,6 +73,7 @@ fun ProductosScreen(onNuevo: () -> Unit, onEditar: (Long) -> Unit) {
     val porcentaje by vm.porcentajeDefecto.collectAsState()
     val categorias by vm.categorias.collectAsState()
     val categoriaSel by vm.categoria.collectAsState()
+    val ordenAntiguos by vm.ordenAntiguos.collectAsState()
     var dialogoPorcentaje by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     var generando by remember { mutableStateOf(false) }
@@ -116,7 +120,10 @@ fun ProductosScreen(onNuevo: () -> Unit, onEditar: (Long) -> Unit) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FiltroProductos.entries.forEach { f -> BohoChip(f.etiqueta, filtro == f) { vm.onFiltro(f) } }
             }
-            FiltroCategoria(categorias, categoriaSel, vm::onCategoria, Modifier.fillMaxWidth())
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FiltroCategoria(categorias, categoriaSel, vm::onCategoria, Modifier.weight(1f))
+                BohoChip("Más antiguos", ordenAntiguos) { vm.onOrdenAntiguos(!ordenAntiguos) }
+            }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("Ganancia por defecto: $porcentaje%", style = MaterialTheme.typography.labelSmall, color = c.mute)
                 TextButton(onClick = { dialogoPorcentaje = true }) {
@@ -187,6 +194,15 @@ private fun ProductoCard(p: Producto, onClick: () -> Unit) {
             style = MaterialTheme.typography.labelSmall,
             color = if (ganancia < 0) c.debt else c.ok,
         )
+        if (p.enStock) {
+            // Días sin venderse; en rojo cuando ya van varias semanas (candidato a rebajar)
+            val dias = diasEnStock(p.creadoEn)
+            Text(
+                textoDiasEnStock(dias),
+                style = MaterialTheme.typography.labelSmall,
+                color = if (dias >= DIAS_ALERTA_STOCK) c.debt else c.mute,
+            )
+        }
         Text(
             if (p.enStock) "En stock" else "Vendido",
             style = MaterialTheme.typography.labelSmall, color = c.ink,

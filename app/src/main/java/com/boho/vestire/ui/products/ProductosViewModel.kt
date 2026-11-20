@@ -28,21 +28,31 @@ class ProductosViewModel(private val repo: BohoRepository, private val ajustes: 
     private val _categoria = MutableStateFlow<Long?>(null) // null = todas las categorías
     val categoria: StateFlow<Long?> = _categoria.asStateFlow()
 
+    private val _ordenAntiguos = MutableStateFlow(false) // true = los que llevan más tiempo primero
+    val ordenAntiguos: StateFlow<Boolean> = _ordenAntiguos.asStateFlow()
+
     val categorias: StateFlow<List<Categoria>> =
         repo.categorias().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val porcentajeDefecto: StateFlow<Int> = ajustes.porcentajePorDefecto
 
+    private class Parametros(val texto: String, val filtro: FiltroProductos, val categoria: Long?, val antiguos: Boolean)
+
+    private val parametros = combine(_busqueda, _filtro, _categoria, _ordenAntiguos) { texto, filtro, categoria, antiguos ->
+        Parametros(texto, filtro, categoria, antiguos)
+    }
+
     val productos: StateFlow<List<Producto>> = combine(
-        repo.productosEnStock(), repo.productosVendidos(), _busqueda, _filtro, _categoria,
-    ) { stock, vendidos, texto, filtro, categoria ->
-        val base = when (filtro) {
+        repo.productosEnStock(), repo.productosVendidos(), parametros,
+    ) { stock, vendidos, p ->
+        val base = when (p.filtro) {
             FiltroProductos.STOCK -> stock
             FiltroProductos.VENDIDOS -> vendidos
             FiltroProductos.TODOS -> (stock + vendidos).sortedByDescending { it.creadoEn }
         }
-        val deLaCategoria = if (categoria == null) base else base.filter { it.categoriaId == categoria }
-        if (texto.isBlank()) deLaCategoria else deLaCategoria.filter { it.nombre.contains(texto.trim(), ignoreCase = true) }
+        val deLaCategoria = if (p.categoria == null) base else base.filter { it.categoriaId == p.categoria }
+        val buscados = if (p.texto.isBlank()) deLaCategoria else deLaCategoria.filter { it.nombre.contains(p.texto.trim(), ignoreCase = true) }
+        if (p.antiguos) buscados.sortedBy { it.creadoEn } else buscados
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     /** Lo que va al catálogo: los productos EN STOCK (de la categoría elegida, si hay una). Devuelve (título, lista). */
@@ -57,5 +67,6 @@ class ProductosViewModel(private val repo: BohoRepository, private val ajustes: 
     fun onBusqueda(texto: String) { _busqueda.value = texto }
     fun onFiltro(filtro: FiltroProductos) { _filtro.value = filtro }
     fun onCategoria(id: Long?) { _categoria.value = id }
+    fun onOrdenAntiguos(activo: Boolean) { _ordenAntiguos.value = activo }
     fun cambiarPorcentaje(valor: Int) = ajustes.setPorcentajePorDefecto(valor)
 }

@@ -48,9 +48,12 @@ import com.boho.vestire.ui.components.DialogoFoto
 import com.boho.vestire.ui.components.FotoImagen
 import com.boho.vestire.ui.components.rememberFotoPicker
 import com.boho.vestire.ui.theme.Boho
+import com.boho.vestire.util.DIAS_ALERTA_STOCK
+import com.boho.vestire.util.diasEnStock
 import com.boho.vestire.util.formatSoles
 import com.boho.vestire.util.porcentajeGanancia
 import com.boho.vestire.util.solesACentimos
+import com.boho.vestire.util.textoDiasEnStock
 import kotlinx.coroutines.launch
 
 @Composable
@@ -112,6 +115,15 @@ fun ProductoFormScreen(productoId: Long?, onTerminar: () -> Unit) {
 
         BohoTextField(s.nombre, vm::onNombre, "Nombre del producto", Modifier.fillMaxWidth())
         CampoCategoria(categorias, s.categoriaId, vm::onCategoria, vm::crearCategoria)
+        if (s.puedeVender && s.creadoEn > 0) {
+            val dias = diasEnStock(s.creadoEn)
+            val alerta = dias >= DIAS_ALERTA_STOCK
+            Text(
+                textoDiasEnStock(dias) + if (alerta) " · ¿Hora de rebajarlo?" else "",
+                style = MaterialTheme.typography.labelSmall,
+                color = if (alerta) c.debt else c.mute,
+            )
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             BohoTextField(s.compra, vm::onCompra, "Precio de compra", Modifier.weight(1f), KeyboardType.Decimal, prefijo = "S/")
             BohoTextField(s.porcentaje, vm::onPorcentaje, "Ganancia", Modifier.weight(0.7f), KeyboardType.Number, sufijo = "%")
