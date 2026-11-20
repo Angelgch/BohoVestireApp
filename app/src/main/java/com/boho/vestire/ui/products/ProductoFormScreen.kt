@@ -1,5 +1,7 @@
 package com.boho.vestire.ui.products
 
+import android.content.Intent
+import android.widget.Toast
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -21,6 +23,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -33,6 +37,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -46,6 +51,7 @@ import com.boho.vestire.ui.theme.Boho
 import com.boho.vestire.util.formatSoles
 import com.boho.vestire.util.porcentajeGanancia
 import com.boho.vestire.util.solesACentimos
+import kotlinx.coroutines.launch
 
 @Composable
 fun ProductoFormScreen(productoId: Long?, onTerminar: () -> Unit) {
@@ -63,6 +69,8 @@ fun ProductoFormScreen(productoId: Long?, onTerminar: () -> Unit) {
     var dialogoFoto by rememberSaveable { mutableStateOf(false) }
     var dialogoEliminar by rememberSaveable { mutableStateOf(false) }
     var dialogoVender by rememberSaveable { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    var generando by remember { mutableStateOf(false) }
     var indiceFoto by rememberSaveable { mutableStateOf(-1) } // -1 = foto nueva; 0..2 = cambiar esa foto
     val picker = rememberFotoPicker { uri ->
         val i = indiceFoto
@@ -127,6 +135,38 @@ fun ProductoFormScreen(productoId: Long?, onTerminar: () -> Unit) {
 
         BohoButton("Guardar", { vm.guardar(onTerminar) }, Modifier.fillMaxWidth())
         if (s.puedeVender) BohoButton("Vender a un cliente…", { dialogoVender = true }, Modifier.fillMaxWidth(), relleno = false)
+        if (vm.esEdicion) {
+            // Imagen con las fotos, el nombre y el precio de venta (sin precio de compra ni % de ganancia)
+            BohoButton(
+                if (generando) "Preparando imagen…" else "Compartir producto",
+                {
+                    if (!generando) {
+                        if (venta == null) {
+                            Toast.makeText(context, "Escribe el precio de venta", Toast.LENGTH_SHORT).show()
+                        } else {
+                            scope.launch {
+                                generando = true
+                                try {
+                                    val archivo = app.fichaProducto.generar(s.nombre.trim(), venta, s.fotos, c)
+                                    val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", archivo)
+                                    val enviar = Intent(Intent.ACTION_SEND).apply {
+                                        type = "image/png"
+                                        putExtra(Intent.EXTRA_STREAM, uri)
+                                        putExtra(Intent.EXTRA_TEXT, "${s.nombre.trim()} · ${formatSoles(venta, ocultable = false)}\nBoho Vestire")
+                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    }
+                                    context.startActivity(Intent.createChooser(enviar, "Compartir producto"))
+                                } catch (e: Exception) {
+                                    Toast.makeText(context, "No se pudo crear la imagen", Toast.LENGTH_SHORT).show()
+                                }
+                                generando = false
+                            }
+                        }
+                    }
+                },
+                Modifier.fillMaxWidth(), relleno = false,
+            )
+        }
         if (s.yaVendido) {
             Text(
                 "Este producto ya está vendido. Cambia su precio o devuélvelo al stock desde el perfil del cliente.",
