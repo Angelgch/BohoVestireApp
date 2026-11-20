@@ -1,5 +1,8 @@
 package com.boho.vestire.ui.products
 
+import android.content.ClipData
+import android.content.Intent
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -26,6 +29,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,22 +40,26 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.FileProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.boho.vestire.BohoApplication
 import com.boho.vestire.data.Producto
 import com.boho.vestire.data.enStock
+import com.boho.vestire.ui.components.BohoButton
 import com.boho.vestire.ui.components.BohoChip
 import com.boho.vestire.ui.components.BohoTextField
 import com.boho.vestire.ui.components.FotoImagen
 import com.boho.vestire.ui.theme.Boho
 import com.boho.vestire.util.formatSoles
 import com.boho.vestire.util.porcentajeGanancia
+import kotlinx.coroutines.launch
 
 @Composable
 fun ProductosScreen(onNuevo: () -> Unit, onEditar: (Long) -> Unit) {
-    val app = LocalContext.current.applicationContext as BohoApplication
+    val context = LocalContext.current
+    val app = context.applicationContext as BohoApplication
     val vm: ProductosViewModel = viewModel(
         factory = viewModelFactory { initializer { ProductosViewModel(app.repository, app.ajustes) } },
     )
@@ -63,10 +71,47 @@ fun ProductosScreen(onNuevo: () -> Unit, onEditar: (Long) -> Unit) {
     val categorias by vm.categorias.collectAsState()
     val categoriaSel by vm.categoria.collectAsState()
     var dialogoPorcentaje by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    var generando by remember { mutableStateOf(false) }
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Productos", style = MaterialTheme.typography.headlineMedium, color = c.ink)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("Productos", style = MaterialTheme.typography.headlineMedium, color = c.ink)
+                // Catálogo: imágenes con foto, nombre y precio de lo que hay en stock (de la categoría elegida)
+                BohoButton(
+                    if (generando) "Preparando…" else "Catálogo",
+                    {
+                        if (!generando) scope.launch {
+                            generando = true
+                            try {
+                                val (titulo, lista) = vm.paraCatalogo()
+                                if (lista.isEmpty()) {
+                                    Toast.makeText(context, "No hay productos en stock para el catálogo", Toast.LENGTH_SHORT).show()
+                                } else {
+                                    val archivos = app.catalogo.generar(titulo, lista, c)
+                                    val uris = ArrayList(archivos.map { FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", it) })
+                                    val enviar = Intent(if (uris.size == 1) Intent.ACTION_SEND else Intent.ACTION_SEND_MULTIPLE).apply {
+                                        type = "image/png"
+                                        if (uris.size == 1) putExtra(Intent.EXTRA_STREAM, uris[0])
+                                        else putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+                                        // permiso de lectura para todas las imágenes
+                                        clipData = ClipData.newUri(context.contentResolver, "Catálogo", uris[0]).also { clip ->
+                                            uris.drop(1).forEach { clip.addItem(ClipData.Item(it)) }
+                                        }
+                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    }
+                                    context.startActivity(Intent.createChooser(enviar, "Compartir catálogo"))
+                                }
+                            } catch (e: Exception) {
+                                Toast.makeText(context, "No se pudo crear el catálogo", Toast.LENGTH_SHORT).show()
+                            }
+                            generando = false
+                        }
+                    },
+                    relleno = false,
+                )
+            }
             BohoTextField(busqueda, vm::onBusqueda, "Buscar producto", Modifier.fillMaxWidth())
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FiltroProductos.entries.forEach { f -> BohoChip(f.etiqueta, filtro == f) { vm.onFiltro(f) } }

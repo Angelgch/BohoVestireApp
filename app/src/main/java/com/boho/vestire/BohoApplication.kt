@@ -3,6 +3,7 @@ package com.boho.vestire
 import android.app.Application
 import com.boho.vestire.data.BohoDatabase
 import com.boho.vestire.data.BohoRepository
+import com.boho.vestire.estado.GeneradorCatalogo
 import com.boho.vestire.estado.GeneradorEstadoCuenta
 import com.boho.vestire.estado.GeneradorFichaProducto
 import com.boho.vestire.excel.ExportadorExcel
@@ -23,6 +24,7 @@ class BohoApplication : Application() {
     val exportador by lazy { ExportadorExcel(this, repository) }
     val estadoCuenta by lazy { GeneradorEstadoCuenta(this) }
     val fichaProducto by lazy { GeneradorFichaProducto(this) }
+    val catalogo by lazy { GeneradorCatalogo(this) }
     val credenciales by lazy { Credenciales(this) }
     val sesion = Sesion()
 
