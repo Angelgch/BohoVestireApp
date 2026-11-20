@@ -11,6 +11,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -46,14 +47,21 @@ fun DialogoFoto(
     onQuitar: () -> Unit,
     onCerrar: () -> Unit,
     onHacerPrincipal: (() -> Unit)? = null,
+    fotoArchivo: String? = null, // la foto de este cuadro (para poder verla en grande)
 ) {
     val c = Boho.colors
+    var viendo by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onCerrar,
         containerColor = c.card,
         title = { Text("Foto", style = MaterialTheme.typography.titleMedium, color = c.ink) },
         text = {
             Column {
+                if (fotoArchivo != null) {
+                    TextButton(onClick = { viendo = true }) { Text("Ver foto", color = c.ink) }
+                } else {
+                    TextButton(onClick = {}, enabled = false) { Text("Ver foto · no hay imagen", color = c.mute) }
+                }
                 TextButton(onClick = { onCerrar(); picker.tomarFoto() }) { Text("Tomar foto", color = c.ink) }
                 TextButton(onClick = { onCerrar(); picker.elegirDeGaleria() }) { Text("Elegir de la galería", color = c.ink) }
                 if (onHacerPrincipal != null) {
@@ -65,4 +73,6 @@ fun DialogoFoto(
         confirmButton = {},
         dismissButton = { TextButton(onClick = onCerrar) { Text("Cancelar", color = c.mute) } },
     )
+
+    if (viendo && fotoArchivo != null) VisorFoto(fotoArchivo) { viendo = false }
 }

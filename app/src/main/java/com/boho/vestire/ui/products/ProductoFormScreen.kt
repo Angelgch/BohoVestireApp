@@ -154,6 +154,7 @@ fun ProductoFormScreen(productoId: Long?, onTerminar: () -> Unit) {
         DialogoFoto(
             picker = picker,
             tieneFoto = i in s.fotos.indices,
+            fotoArchivo = s.fotos.getOrNull(i),
             onQuitar = { vm.quitarFoto(i) },
             onCerrar = { dialogoFoto = false },
             onHacerPrincipal = if (esPrincipalPosible) fun() { vm.hacerPrincipal(i) } else null,

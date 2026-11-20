@@ -76,7 +76,10 @@ fun ClienteFormScreen(clienteId: Long?, onTerminar: () -> Unit, onEliminado: () 
     }
 
     if (dialogoFoto) {
-        DialogoFoto(picker, tieneFoto = s.fotoArchivo != null, onQuitar = vm::quitarFoto, onCerrar = { dialogoFoto = false })
+        DialogoFoto(
+            picker, tieneFoto = s.fotoArchivo != null, onQuitar = vm::quitarFoto,
+            onCerrar = { dialogoFoto = false }, fotoArchivo = s.fotoArchivo,
+        )
     }
 
     if (dialogoEliminar) {
