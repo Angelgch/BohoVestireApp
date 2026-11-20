@@ -66,6 +66,7 @@ fun ProductoFormScreen(productoId: Long?, onTerminar: () -> Unit) {
     val c = Boho.colors
     val s by vm.estado.collectAsState()
     val clientes by vm.clientes.collectAsState()
+    val categorias by vm.categorias.collectAsState()
     var dialogoFoto by rememberSaveable { mutableStateOf(false) }
     var dialogoEliminar by rememberSaveable { mutableStateOf(false) }
     var dialogoVender by rememberSaveable { mutableStateOf(false) }
@@ -110,6 +111,7 @@ fun ProductoFormScreen(productoId: Long?, onTerminar: () -> Unit) {
         }
 
         BohoTextField(s.nombre, vm::onNombre, "Nombre del producto", Modifier.fillMaxWidth())
+        CampoCategoria(categorias, s.categoriaId, vm::onCategoria, vm::crearCategoria)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             BohoTextField(s.compra, vm::onCompra, "Precio de compra", Modifier.weight(1f), KeyboardType.Decimal, prefijo = "S/")
             BohoTextField(s.porcentaje, vm::onPorcentaje, "Ganancia", Modifier.weight(0.7f), KeyboardType.Number, sufijo = "%")

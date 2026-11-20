@@ -60,6 +60,8 @@ fun ProductosScreen(onNuevo: () -> Unit, onEditar: (Long) -> Unit) {
     val busqueda by vm.busqueda.collectAsState()
     val filtro by vm.filtro.collectAsState()
     val porcentaje by vm.porcentajeDefecto.collectAsState()
+    val categorias by vm.categorias.collectAsState()
+    val categoriaSel by vm.categoria.collectAsState()
     var dialogoPorcentaje by remember { mutableStateOf(false) }
 
     Box(Modifier.fillMaxSize()) {
@@ -69,6 +71,7 @@ fun ProductosScreen(onNuevo: () -> Unit, onEditar: (Long) -> Unit) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FiltroProductos.entries.forEach { f -> BohoChip(f.etiqueta, filtro == f) { vm.onFiltro(f) } }
             }
+            FiltroCategoria(categorias, categoriaSel, vm::onCategoria, Modifier.fillMaxWidth())
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("Ganancia por defecto: $porcentaje%", style = MaterialTheme.typography.labelSmall, color = c.mute)
                 TextButton(onClick = { dialogoPorcentaje = true }) {

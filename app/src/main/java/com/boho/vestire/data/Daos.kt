@@ -130,3 +130,14 @@ interface PagoDao {
     @Query("DELETE FROM pago WHERE eliminadoEn IS NOT NULL AND eliminadoEn < :limite")
     suspend fun borrarVencidos(limite: Long)
 }
+
+@Dao
+interface CategoriaDao {
+    @Insert suspend fun insertar(c: Categoria): Long
+
+    @Query("SELECT * FROM categoria ORDER BY nombre COLLATE NOCASE")
+    fun observarTodas(): Flow<List<Categoria>>
+
+    @Query("SELECT id FROM categoria WHERE nombre = :nombre COLLATE NOCASE LIMIT 1")
+    suspend fun idPorNombre(nombre: String): Long?
+}

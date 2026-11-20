@@ -13,6 +13,7 @@ class BohoRepository(private val db: BohoDatabase) {
     private val clientes = db.clienteDao()
     private val productos = db.productoDao()
     private val pagos = db.pagoDao()
+    private val categoriasDao = db.categoriaDao()
 
     private fun ahora() = System.currentTimeMillis()
 
@@ -62,6 +63,15 @@ class BohoRepository(private val db: BohoDatabase) {
         productos.vender(productoId, clienteId, precioFinal, ahora())
 
     suspend fun devolverAStock(productoId: Long) = productos.devolverAStock(productoId)
+
+    // ---------- Categorías ----------
+    fun categorias(): Flow<List<Categoria>> = categoriasDao.observarTodas()
+
+    /** Crea la categoría; si ya existe una con ese nombre, devuelve la que ya estaba. */
+    suspend fun crearCategoria(nombre: String): Long {
+        val limpio = nombre.trim()
+        return categoriasDao.idPorNombre(limpio) ?: categoriasDao.insertar(Categoria(nombre = limpio))
+    }
 
     // ---------- Pagos ----------
     fun pagosDeCliente(clienteId: Long): Flow<List<Pago>> = pagos.observarDeCliente(clienteId)

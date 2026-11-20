@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.boho.vestire.data.BohoRepository
+import com.boho.vestire.data.Categoria
 import com.boho.vestire.data.ClienteConSaldo
 import com.boho.vestire.data.Producto
 import com.boho.vestire.util.Ajustes
@@ -28,6 +29,7 @@ data class ProductoFormState(
     val compra: String = "",
     val porcentaje: String = "",
     val venta: String = "",
+    val categoriaId: Long? = null,
     val ventaManual: Boolean = false, // true = ella escribió el precio; ya no lo recalculamos
     val error: String? = null,
     val puedeVender: Boolean = false, // producto ya guardado y todavía en stock
@@ -50,6 +52,9 @@ class ProductoFormViewModel(
     val clientes: StateFlow<List<ClienteConSaldo>> =
         repo.clientesConSaldo().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    val categorias: StateFlow<List<Categoria>> =
+        repo.categorias().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     private var original: Producto? = null
     private val fotosOriginales: List<String>
         get() = listOfNotNull(original?.fotoPath, original?.foto2, original?.foto3)
@@ -64,6 +69,7 @@ class ProductoFormViewModel(
                         compra = centimosATexto(p.precioCompra), porcentaje = p.porcentaje.toString(),
                         venta = centimosATexto(p.precioVenta), ventaManual = true,
                         puedeVender = p.clienteId == null, yaVendido = p.clienteId != null,
+                        categoriaId = p.categoriaId,
                     )
                 }
             }
@@ -82,6 +88,16 @@ class ProductoFormViewModel(
     fun onPorcentaje(t: String) = _estado.update {
         recalcular(it.copy(porcentaje = t.filter(Char::isDigit).take(4), ventaManual = false, error = null))
     }
+    fun onCategoria(id: Long?) = _estado.update { it.copy(categoriaId = id) }
+
+    /** Crea la categoría y la deja elegida para este producto. */
+    fun crearCategoria(nombre: String) {
+        viewModelScope.launch {
+            val id = repo.crearCategoria(nombre)
+            _estado.update { it.copy(categoriaId = id) }
+        }
+    }
+
     fun onVenta(t: String) = _estado.update { it.copy(venta = t, ventaManual = true, error = null) }
 
     // ---------------- Fotos (máximo 3) ----------------
@@ -154,14 +170,14 @@ class ProductoFormViewModel(
             if (o == null) {
                 repo.crearProducto(
                     Producto(
-                        nombre = s.nombre.trim(), fotoPath = foto1, foto2 = foto2, foto3 = foto3,
+                        nombre = s.nombre.trim(), fotoPath = foto1, foto2 = foto2, foto3 = foto3, categoriaId = s.categoriaId,
                         precioCompra = compra, porcentaje = pct, precioVenta = venta,
                     ),
                 )
             } else {
                 repo.actualizarProducto(
                     o.copy(
-                        nombre = s.nombre.trim(), fotoPath = foto1, foto2 = foto2, foto3 = foto3,
+                        nombre = s.nombre.trim(), fotoPath = foto1, foto2 = foto2, foto3 = foto3, categoriaId = s.categoriaId,
                         precioCompra = compra, porcentaje = pct, precioVenta = venta,
                     ),
                 )

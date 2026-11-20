@@ -40,6 +40,7 @@ data class Producto(
     val fotoPath: String? = null,    // foto principal (la que se ve en las listas)
     val foto2: String? = null,       // fotos extra (máximo 3 en total)
     val foto3: String? = null,
+    val categoriaId: Long? = null,   // categoría del producto (ropa, accesorios...)
     val precioCompra: Long,          // lo que pagó ella
     val porcentaje: Int,             // % usado para sugerir el precio
     val precioVenta: Long,           // precio al que quiere vender
@@ -69,6 +70,12 @@ data class Pago(
     val fecha: Long = System.currentTimeMillis(),
     val nota: String? = null,
     val eliminadoEn: Long? = null,
+)
+
+@Entity(tableName = "categoria")
+data class Categoria(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val nombre: String,
 )
 
 /** Resultado de consulta: un cliente con sus totales ya calculados (el saldo NO se guarda). */
