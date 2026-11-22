@@ -77,6 +77,37 @@ fun ProductosScreen(onNuevo: () -> Unit, onEditar: (Long) -> Unit) {
     var dialogoPorcentaje by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     var generando by remember { mutableStateOf(false) }
+    var dialogoCatalogo by remember { mutableStateOf(false) }
+
+    // Arma las imágenes del catálogo y abre el menú de compartir
+    fun compartirCatalogo(conPrecios: Boolean) {
+        if (generando) return
+        scope.launch {
+            generando = true
+            try {
+                val (titulo, lista) = vm.paraCatalogo()
+                if (lista.isEmpty()) {
+                    Toast.makeText(context, "No hay productos en stock para el catálogo", Toast.LENGTH_SHORT).show()
+                } else {
+                    val archivos = app.catalogo.generar(titulo, lista, c, conPrecios)
+                    val uris = ArrayList(archivos.map { FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", it) })
+                    val enviar = Intent(if (uris.size == 1) Intent.ACTION_SEND else Intent.ACTION_SEND_MULTIPLE).apply {
+                        type = "image/png"
+                        if (uris.size == 1) putExtra(Intent.EXTRA_STREAM, uris[0])
+                        else putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+                        clipData = ClipData.newUri(context.contentResolver, "Catálogo", uris[0]).also { clip ->
+                            uris.drop(1).forEach { clip.addItem(ClipData.Item(it)) }
+                        }
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    context.startActivity(Intent.createChooser(enviar, "Compartir catálogo"))
+                }
+            } catch (e: Exception) {
+                Toast.makeText(context, "No se pudo crear el catálogo", Toast.LENGTH_SHORT).show()
+            }
+            generando = false
+        }
+    }
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -85,34 +116,7 @@ fun ProductosScreen(onNuevo: () -> Unit, onEditar: (Long) -> Unit) {
                 // Catálogo: imágenes con foto, nombre y precio de lo que hay en stock (de la categoría elegida)
                 BohoButton(
                     if (generando) "Preparando…" else "Catálogo",
-                    {
-                        if (!generando) scope.launch {
-                            generando = true
-                            try {
-                                val (titulo, lista) = vm.paraCatalogo()
-                                if (lista.isEmpty()) {
-                                    Toast.makeText(context, "No hay productos en stock para el catálogo", Toast.LENGTH_SHORT).show()
-                                } else {
-                                    val archivos = app.catalogo.generar(titulo, lista, c)
-                                    val uris = ArrayList(archivos.map { FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", it) })
-                                    val enviar = Intent(if (uris.size == 1) Intent.ACTION_SEND else Intent.ACTION_SEND_MULTIPLE).apply {
-                                        type = "image/png"
-                                        if (uris.size == 1) putExtra(Intent.EXTRA_STREAM, uris[0])
-                                        else putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
-                                        // permiso de lectura para todas las imágenes
-                                        clipData = ClipData.newUri(context.contentResolver, "Catálogo", uris[0]).also { clip ->
-                                            uris.drop(1).forEach { clip.addItem(ClipData.Item(it)) }
-                                        }
-                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                    }
-                                    context.startActivity(Intent.createChooser(enviar, "Compartir catálogo"))
-                                }
-                            } catch (e: Exception) {
-                                Toast.makeText(context, "No se pudo crear el catálogo", Toast.LENGTH_SHORT).show()
-                            }
-                            generando = false
-                        }
-                    },
+                    { if (!generando) dialogoCatalogo = true },
                     relleno = false,
                 )
             }
@@ -152,6 +156,26 @@ fun ProductosScreen(onNuevo: () -> Unit, onEditar: (Long) -> Unit) {
             containerColor = c.btn, contentColor = c.btnInk,
             modifier = Modifier.align(Alignment.BottomEnd).padding(20.dp).semantics { contentDescription = "Agregar producto" },
         ) { Text("+", fontSize = 26.sp) }
+    }
+
+    if (dialogoCatalogo) {
+        AlertDialog(
+            onDismissRequest = { dialogoCatalogo = false },
+            containerColor = c.card,
+            title = { Text("Compartir catálogo", style = MaterialTheme.typography.titleMedium, color = c.ink) },
+            text = {
+                Text(
+                    "Con precios para tus clientas, o sin precios para tus historias.",
+                    style = MaterialTheme.typography.bodyMedium, color = c.ink,
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { dialogoCatalogo = false; compartirCatalogo(true) }) { Text("Con precios", color = c.ink) }
+            },
+            dismissButton = {
+                TextButton(onClick = { dialogoCatalogo = false; compartirCatalogo(false) }) { Text("Sin precios", color = c.ink) }
+            },
+        )
     }
 
     if (dialogoPorcentaje) {

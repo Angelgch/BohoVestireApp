@@ -35,12 +35,12 @@ import kotlin.math.max
  */
 class GeneradorCatalogo(private val context: Context) {
 
-    suspend fun generar(titulo: String, productos: List<Producto>, colores: BohoColors): List<File> =
+    suspend fun generar(titulo: String, productos: List<Producto>, colores: BohoColors, conPrecios: Boolean = true): List<File> =
         withContext(Dispatchers.Default) {
             val paginas = productos.take(MAX_PRODUCTOS).chunked(POR_PAGINA)
             val carpeta = File(context.cacheDir, "estados").apply { mkdirs(); listFiles()?.forEach { it.delete() } }
             paginas.mapIndexed { i, grupo ->
-                val pagina = Pagina(context, titulo, grupo, i + 1, paginas.size, colores)
+                val pagina = Pagina(context, titulo, grupo, i + 1, paginas.size, colores, conPrecios)
                 val alto = pagina.dibujar(null) // 1.ª pasada: mide
                 val bitmap = Bitmap.createBitmap(ANCHO, alto, Bitmap.Config.ARGB_8888)
                 pagina.dibujar(Canvas(bitmap)) // 2.ª pasada: dibuja
@@ -66,6 +66,7 @@ private class Pagina(
     private val numero: Int,
     private val total: Int,
     colores: BohoColors,
+    private val conPrecios: Boolean,
 ) {
     private val colFondo = colores.bg.toArgb()
     private val colTexto = colores.ink.toArgb()
@@ -159,7 +160,7 @@ private class Pagina(
         // ---------- Cuadrícula de 2 columnas ----------
         val gap = 24f
         val celda = (ancho - gap) / 2f
-        val altoTextos = 16f + 2 * 38f + 12f + 40f // nombre (hasta 2 líneas) + precio
+        val altoTextos = 16f + 2 * 38f + (if (conPrecios) 12f + 40f else 0f) // nombre (hasta 2 líneas) + precio (si va)
         val altoCelda = celda + altoTextos + 36f
         productos.forEachIndexed { i, p ->
             val col = i % 2
@@ -171,7 +172,9 @@ private class Pagina(
                 val diseno = StaticLayout.Builder.obtain(nombre, 0, nombre.length, pNombre, celda.toInt())
                     .setMaxLines(2).setEllipsize(TextUtils.TruncateAt.END).setAlignment(Layout.Alignment.ALIGN_NORMAL).build()
                 c.save(); c.translate(x, arriba + celda + 16f); diseno.draw(c); c.restore()
-                c.drawText(formatSoles(p.precioVenta, ocultable = false), x, arriba + celda + 16f + 2 * 38f + 12f + 34f, pPrecio)
+                if (conPrecios) {
+                    c.drawText(formatSoles(p.precioVenta, ocultable = false), x, arriba + celda + 16f + 2 * 38f + 12f + 34f, pPrecio)
+                }
             }
         }
         y += ((productos.size + 1) / 2) * altoCelda
