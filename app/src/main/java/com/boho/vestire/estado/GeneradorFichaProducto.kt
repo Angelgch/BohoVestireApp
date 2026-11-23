@@ -27,6 +27,7 @@ import java.text.Normalizer
 import java.time.LocalDate
 import kotlin.math.max
 import kotlin.math.min
+import com.boho.vestire.data.Producto
 
 /**
  * Imagen del producto para mandar a clientas: sus fotos (1, 2 o 3), el nombre y el precio de venta.
@@ -34,22 +35,44 @@ import kotlin.math.min
  */
 class GeneradorFichaProducto(private val context: Context) {
 
-    suspend fun generar(nombre: String, precioVenta: Long, fotos: List<String>, colores: BohoColors): File =
+    /** Una imagen de un solo producto (la del botón "Compartir producto"). */
+    suspend fun generar(nombre: String, precioVenta: Long, fotos: List<String>, colores: BohoColors, conPrecios: Boolean = true): File =
         withContext(Dispatchers.Default) {
-            val existentes = fotos.filter { Imagenes.archivo(context, it).exists() }.take(3)
-            val ficha = Ficha(context, nombre, precioVenta, existentes, colores)
-            val alto = ficha.dibujar(null) // 1.ª pasada: mide
-            val bitmap = Bitmap.createBitmap(ANCHO, alto, Bitmap.Config.ARGB_8888)
-            ficha.dibujar(Canvas(bitmap)) // 2.ª pasada: dibuja
-
-            val carpeta = File(context.cacheDir, "estados").apply { mkdirs(); listFiles()?.forEach { it.delete() } }
-            val limpio = Normalizer.normalize(nombre, Normalizer.Form.NFD).replace(Regex("\\p{M}"), "")
-                .lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_').take(30).ifEmpty { "producto" }
-            val archivo = File(carpeta, "producto_${limpio}_${LocalDate.now()}.png")
-            FileOutputStream(archivo).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-            bitmap.recycle()
-            archivo
+            dibujarEnArchivo(carpetaLimpia(), "producto", nombre, precioVenta, fotos, colores, conPrecios)
         }
+
+    /** Una imagen por cada producto de la lista (para compartir todo el stock, cada uno con la suya). */
+    suspend fun generarVarias(productos: List<Producto>, colores: BohoColors, conPrecios: Boolean): List<File> =
+        withContext(Dispatchers.Default) {
+            val carpeta = carpetaLimpia()
+            productos.mapIndexed { i, p ->
+                dibujarEnArchivo(
+                    carpeta, "producto_${(i + 1).toString().padStart(2, '0')}", p.nombre, p.precioVenta,
+                    listOfNotNull(p.fotoPath, p.foto2, p.foto3), colores, conPrecios,
+                )
+            }
+        }
+
+    private fun carpetaLimpia(): File =
+        File(context.cacheDir, "estados").apply { mkdirs(); listFiles()?.forEach { it.delete() } }
+
+    private fun dibujarEnArchivo(
+        carpeta: File, prefijo: String, nombre: String, precioVenta: Long,
+        fotos: List<String>, colores: BohoColors, conPrecios: Boolean,
+    ): File {
+        val existentes = fotos.filter { Imagenes.archivo(context, it).exists() }.take(3)
+        val ficha = Ficha(context, nombre, precioVenta, existentes, colores, conPrecios)
+        val alto = ficha.dibujar(null) // 1.ª pasada: mide
+        val bitmap = Bitmap.createBitmap(ANCHO, alto, Bitmap.Config.ARGB_8888)
+        ficha.dibujar(Canvas(bitmap)) // 2.ª pasada: dibuja
+
+        val limpio = Normalizer.normalize(nombre, Normalizer.Form.NFD).replace(Regex("\\p{M}"), "")
+            .lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_').take(30).ifEmpty { "producto" }
+        val archivo = File(carpeta, "${prefijo}_$limpio.png")
+        FileOutputStream(archivo).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        bitmap.recycle()
+        return archivo
+    }
 
     companion object {
         const val ANCHO = 1080
@@ -63,6 +86,7 @@ private class Ficha(
     private val precioVenta: Long,
     private val fotos: List<String>,
     colores: BohoColors,
+    private val conPrecios: Boolean,
 ) {
     private val colFondo = colores.bg.toArgb()
     private val colTexto = colores.ink.toArgb()
@@ -178,8 +202,12 @@ private class Ficha(
         y += diseno.height + 24f
 
         // ---------- Precio de venta (nada más) ----------
-        c?.drawText(formatSoles(precioVenta, ocultable = false), izq, y + 80f, pPrecio)
-        y += 80f + 48f
+        if (conPrecios) {
+            c?.drawText(formatSoles(precioVenta, ocultable = false), izq, y + 80f, pPrecio)
+            y += 80f + 48f
+        } else {
+            y += 16f
+        }
 
         // ---------- Pie ----------
         linea(c, y)

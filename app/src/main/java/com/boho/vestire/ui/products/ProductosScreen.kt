@@ -59,6 +59,9 @@ import com.boho.vestire.util.porcentajeGanancia
 import com.boho.vestire.util.textoDiasEnStock
 import kotlinx.coroutines.launch
 
+/** WhatsApp deja mandar hasta 30 imágenes juntas. */
+private const val MAX_FICHAS_POR_ENVIO = 30
+
 @Composable
 fun ProductosScreen(onNuevo: () -> Unit, onEditar: (Long) -> Unit) {
     val context = LocalContext.current
@@ -80,7 +83,7 @@ fun ProductosScreen(onNuevo: () -> Unit, onEditar: (Long) -> Unit) {
     var dialogoCatalogo by remember { mutableStateOf(false) }
 
     // Arma las imágenes del catálogo y abre el menú de compartir
-    fun compartirCatalogo(conPrecios: Boolean) {
+    fun compartirCatalogo(conPrecios: Boolean, unaPorProducto: Boolean) {
         if (generando) return
         scope.launch {
             generando = true
@@ -89,7 +92,17 @@ fun ProductosScreen(onNuevo: () -> Unit, onEditar: (Long) -> Unit) {
                 if (lista.isEmpty()) {
                     Toast.makeText(context, "No hay productos en stock para el catálogo", Toast.LENGTH_SHORT).show()
                 } else {
-                    val archivos = app.catalogo.generar(titulo, lista, c, conPrecios)
+                    val archivos = if (unaPorProducto) {
+                        if (lista.size > MAX_FICHAS_POR_ENVIO) {
+                            Toast.makeText(
+                                context, "Se comparten los primeros $MAX_FICHAS_POR_ENVIO de ${lista.size}. Filtra por categoría para el resto.",
+                                Toast.LENGTH_LONG,
+                            ).show()
+                        }
+                        app.fichaProducto.generarVarias(lista.take(MAX_FICHAS_POR_ENVIO), c, conPrecios)
+                    } else {
+                        app.catalogo.generar(titulo, lista, c, conPrecios)
+                    }
                     val uris = ArrayList(archivos.map { FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", it) })
                     val enviar = Intent(if (uris.size == 1) Intent.ACTION_SEND else Intent.ACTION_SEND_MULTIPLE).apply {
                         type = "image/png"
@@ -164,17 +177,17 @@ fun ProductosScreen(onNuevo: () -> Unit, onEditar: (Long) -> Unit) {
             containerColor = c.card,
             title = { Text("Compartir catálogo", style = MaterialTheme.typography.titleMedium, color = c.ink) },
             text = {
-                Text(
-                    "Con precios para tus clientas, o sin precios para tus historias.",
-                    style = MaterialTheme.typography.bodyMedium, color = c.ink,
-                )
+                Column {
+                    Text("Varios productos por imagen", style = MaterialTheme.typography.labelSmall, color = c.mute)
+                    TextButton(onClick = { dialogoCatalogo = false; compartirCatalogo(true, false) }) { Text("Con precios", color = c.ink) }
+                    TextButton(onClick = { dialogoCatalogo = false; compartirCatalogo(false, false) }) { Text("Sin precios", color = c.ink) }
+                    Text("Una imagen por producto (máx. $MAX_FICHAS_POR_ENVIO)", style = MaterialTheme.typography.labelSmall, color = c.mute)
+                    TextButton(onClick = { dialogoCatalogo = false; compartirCatalogo(true, true) }) { Text("Con precios", color = c.ink) }
+                    TextButton(onClick = { dialogoCatalogo = false; compartirCatalogo(false, true) }) { Text("Sin precios", color = c.ink) }
+                }
             },
-            confirmButton = {
-                TextButton(onClick = { dialogoCatalogo = false; compartirCatalogo(true) }) { Text("Con precios", color = c.ink) }
-            },
-            dismissButton = {
-                TextButton(onClick = { dialogoCatalogo = false; compartirCatalogo(false) }) { Text("Sin precios", color = c.ink) }
-            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { dialogoCatalogo = false }) { Text("Cancelar", color = c.mute) } },
         )
     }
 
