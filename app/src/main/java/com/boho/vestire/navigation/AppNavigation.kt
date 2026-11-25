@@ -14,6 +14,8 @@ import com.boho.vestire.ui.clients.ClientesScreen
 import com.boho.vestire.ui.dashboard.DashboardScreen
 import com.boho.vestire.ui.export.ExportarScreen
 import com.boho.vestire.ui.login.CambiarContrasenaScreen
+import com.boho.vestire.ui.payments.MedioPagoFormScreen
+import com.boho.vestire.ui.payments.MediosPagoScreen
 import com.boho.vestire.ui.products.ProductoFormScreen
 import com.boho.vestire.ui.products.ProductosScreen
 import com.boho.vestire.ui.trash.PapeleraScreen
@@ -26,16 +28,19 @@ sealed class Screen(val route: String, val title: String) {
     data object Exportar : Screen("exportar", "Exportar y respaldo")
     data object Papelera : Screen("papelera", "Papelera (7 días)")
     data object Contrasena : Screen("contrasena", "Cambiar contraseña")
+    data object MediosPago : Screen("medios_pago", "Medios de pago")
 }
 
 val mainScreens = listOf(Screen.Inicio, Screen.Productos, Screen.Clientes, Screen.Graficos)
-val extraScreens = listOf(Screen.Exportar, Screen.Papelera, Screen.Contrasena)
+val extraScreens = listOf(Screen.MediosPago, Screen.Exportar, Screen.Papelera, Screen.Contrasena)
 
 private const val PRODUCTO_NUEVO = "producto_form"
 private const val PRODUCTO_EDITAR = "producto_form/{id}"
 private const val CLIENTE_NUEVO = "cliente_form"
 private const val CLIENTE_EDITAR = "cliente_form/{id}"
 private const val CLIENTE_DETALLE = "cliente/{id}"
+private const val MEDIO_NUEVO = "medio_pago_form"
+private const val MEDIO_EDITAR = "medio_pago_form/{id}"
 
 private val argId = listOf(navArgument("id") { type = NavType.LongType })
 
@@ -103,6 +108,18 @@ fun AppNavHost(navController: NavHostController, modifier: Modifier = Modifier) 
 
         // ----- Exportar y respaldo (paso 6) -----
         composable(Screen.Exportar.route) { ExportarScreen() }
+
+        // ----- Medios de pago -----
+        composable(Screen.MediosPago.route) {
+            MediosPagoScreen(
+                onNuevo = { navController.navigate(MEDIO_NUEVO) },
+                onEditar = { id -> navController.navigate("medio_pago_form/$id") },
+            )
+        }
+        composable(MEDIO_NUEVO) { MedioPagoFormScreen(medioId = null, onTerminar = { navController.popBackStack() }) }
+        composable(MEDIO_EDITAR, arguments = argId) { entry ->
+            MedioPagoFormScreen(medioId = entry.arguments?.getLong("id"), onTerminar = { navController.popBackStack() })
+        }
 
         // ----- Seguridad (paso 9) -----
         composable(Screen.Contrasena.route) { CambiarContrasenaScreen() }

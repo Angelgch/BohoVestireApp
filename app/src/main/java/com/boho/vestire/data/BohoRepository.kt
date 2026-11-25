@@ -14,6 +14,7 @@ class BohoRepository(private val db: BohoDatabase) {
     private val productos = db.productoDao()
     private val pagos = db.pagoDao()
     private val categoriasDao = db.categoriaDao()
+    private val mediosDao = db.medioPagoDao()
 
     private fun ahora() = System.currentTimeMillis()
 
@@ -63,6 +64,13 @@ class BohoRepository(private val db: BohoDatabase) {
         productos.vender(productoId, clienteId, precioFinal, ahora())
 
     suspend fun devolverAStock(productoId: Long) = productos.devolverAStock(productoId)
+
+    // ---------- Medios de pago ----------
+    fun mediosPago(): Flow<List<MedioPago>> = mediosDao.observarTodos()
+    suspend fun obtenerMedioPago(id: Long): MedioPago? = mediosDao.obtener(id)
+    suspend fun guardarMedioPago(m: MedioPago) { if (m.id == 0L) mediosDao.insertar(m) else mediosDao.actualizar(m) }
+    suspend fun cambiarActivoMedio(id: Long, activo: Boolean) = mediosDao.cambiarActivo(id, activo)
+    suspend fun eliminarMedioPago(id: Long) = mediosDao.eliminar(id)
 
     // ---------- Categorías ----------
     fun categorias(): Flow<List<Categoria>> = categoriasDao.observarTodas()

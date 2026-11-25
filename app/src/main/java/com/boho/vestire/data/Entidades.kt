@@ -78,6 +78,20 @@ data class Categoria(
     val nombre: String,
 )
 
+/** Una cuenta para que le paguen: Yape, Plin, un banco... con su QR, titular, número y CCI. */
+@Entity(tableName = "medio_pago")
+data class MedioPago(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val tipo: String,              // YAPE, PLIN, BCP, BBVA, INTERBANK u OTRO
+    val nombre: String,            // lo que se muestra (para "Otro", el nombre que ella escribe)
+    val titular: String = "",
+    val numero: String = "",       // celular o número de cuenta
+    val cci: String? = null,
+    val qrPath: String? = null,    // nombre del archivo de la foto del QR
+    val activo: Boolean = true,    // apagado = oculto (no se comparte), sin borrarlo
+    val creadoEn: Long = System.currentTimeMillis(),
+)
+
 /** Resultado de consulta: un cliente con sus totales ya calculados (el saldo NO se guarda). */
 data class ClienteConSaldo(
     @Embedded val cliente: Cliente,

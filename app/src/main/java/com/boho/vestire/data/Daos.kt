@@ -141,3 +141,21 @@ interface CategoriaDao {
     @Query("SELECT id FROM categoria WHERE nombre = :nombre COLLATE NOCASE LIMIT 1")
     suspend fun idPorNombre(nombre: String): Long?
 }
+
+@Dao
+interface MedioPagoDao {
+    @Insert suspend fun insertar(m: MedioPago): Long
+    @Update suspend fun actualizar(m: MedioPago)
+
+    @Query("SELECT * FROM medio_pago ORDER BY activo DESC, creadoEn ASC")
+    fun observarTodos(): Flow<List<MedioPago>>
+
+    @Query("SELECT * FROM medio_pago WHERE id = :id")
+    suspend fun obtener(id: Long): MedioPago?
+
+    @Query("UPDATE medio_pago SET activo = :activo WHERE id = :id")
+    suspend fun cambiarActivo(id: Long, activo: Boolean)
+
+    @Query("DELETE FROM medio_pago WHERE id = :id")
+    suspend fun eliminar(id: Long)
+}

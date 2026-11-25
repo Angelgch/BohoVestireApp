@@ -8,8 +8,8 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
-    entities = [Cliente::class, Producto::class, Pago::class, Categoria::class],
-    version = 3,
+    entities = [Cliente::class, Producto::class, Pago::class, Categoria::class, MedioPago::class],
+    version = 4,
     exportSchema = true,
 )
 abstract class BohoDatabase : RoomDatabase() {
@@ -17,6 +17,7 @@ abstract class BohoDatabase : RoomDatabase() {
     abstract fun productoDao(): ProductoDao
     abstract fun pagoDao(): PagoDao
     abstract fun categoriaDao(): CategoriaDao
+    abstract fun medioPagoDao(): MedioPagoDao
 
     companion object {
         /** Versión 1 -> 2: los productos ahora pueden tener hasta 3 fotos. No se pierde ningún dato. */
@@ -43,9 +44,20 @@ abstract class BohoDatabase : RoomDatabase() {
             }
         }
 
+        /** Versión 3 -> 4: aparece la tabla de medios de pago. No se pierde ningún dato. */
+        private val MIGRACION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `medio_pago` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                            "`tipo` TEXT NOT NULL, `nombre` TEXT NOT NULL, `titular` TEXT NOT NULL, `numero` TEXT NOT NULL, " +
+                            "`cci` TEXT, `qrPath` TEXT, `activo` INTEGER NOT NULL, `creadoEn` INTEGER NOT NULL)"
+                )
+            }
+        }
+
         fun crear(context: Context): BohoDatabase =
             Room.databaseBuilder(context.applicationContext, BohoDatabase::class.java, "boho.db")
-                .addMigrations(MIGRACION_1_2, MIGRACION_2_3)
+                .addMigrations(MIGRACION_1_2, MIGRACION_2_3, MIGRACION_3_4)
                 .addCallback(object : RoomDatabase.Callback() {
                     // Instalación nueva: se crean las categorías base
                     override fun onCreate(db: SupportSQLiteDatabase) { insertarCategoriasBase(db) }

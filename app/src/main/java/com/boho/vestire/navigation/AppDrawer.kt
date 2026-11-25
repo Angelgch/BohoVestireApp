@@ -3,6 +3,7 @@ package com.boho.vestire.navigation
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,7 +14,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
@@ -49,9 +52,12 @@ fun AppDrawerContent(
 ) {
     val c = Boho.colors
     ModalDrawerSheet(drawerContainerColor = c.bg, modifier = Modifier.width(300.dp)) {
-        Column(Modifier.fillMaxHeight().padding(horizontal = 20.dp, vertical = 28.dp)) {
+        Column(
+            Modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp), // separación entre opciones: ya no se pegan
+        ) {
             Text("BOHO", color = c.ink, fontSize = 28.sp, fontWeight = FontWeight.Light, letterSpacing = 6.sp)
-            Text("vestire", style = MaterialTheme.typography.labelSmall, color = c.mute)
+            Text("store", style = MaterialTheme.typography.labelSmall, color = c.mute)
             Spacer(Modifier.size(16.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Image(
@@ -68,15 +74,14 @@ fun AppDrawerContent(
             mainScreens.forEach { DrawerItem(it.title, it.route == currentRoute) { onNavigate(it) } }
             HorizontalDivider(Modifier.padding(vertical = 8.dp), color = c.line)
             extraScreens.forEach { DrawerItem(it.title, it.route == currentRoute) { onNavigate(it) } }
-            Spacer(Modifier.size(8.dp))
-            Text(textoRespaldo, style = MaterialTheme.typography.labelSmall, color = c.mute)
-            Spacer(Modifier.size(8.dp))
+            HorizontalDivider(Modifier.padding(vertical = 4.dp), color = c.line)
+            Text(textoRespaldo, style = MaterialTheme.typography.labelSmall, color = c.mute, modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp))
             DrawerItem(if (privado) "Modo privado: activado" else "Modo privado: desactivado", privado, onTogglePrivado)
             if (huellaDisponible) {
                 DrawerItem(if (huellaActiva) "Entrar con huella: activado" else "Entrar con huella: desactivado", huellaActiva, onToggleHuella)
             }
             DrawerItem("Estilo: ${style.label} (tocar para cambiar)", false, onToggleStyle)
-            Spacer(Modifier.weight(1f))
+            Spacer(Modifier.size(12.dp))
             OutlinedButton(onClick = onLogout, modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)) {
                 Text("Cerrar sesión", color = c.ink)
             }
@@ -90,7 +95,7 @@ private fun DrawerItem(text: String, selected: Boolean, onClick: () -> Unit) {
     Box(
         Modifier
             .fillMaxWidth()
-            .heightIn(min = 44.dp)
+            .heightIn(min = 42.dp)
             .clip(RoundedCornerShape(12.dp))
             .background(if (selected) c.btn else Color.Transparent)
             .clickable(onClick = onClick)
