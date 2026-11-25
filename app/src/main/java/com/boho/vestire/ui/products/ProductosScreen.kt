@@ -53,6 +53,7 @@ import com.boho.vestire.ui.components.BohoTextField
 import com.boho.vestire.ui.components.FotoImagen
 import com.boho.vestire.ui.theme.Boho
 import com.boho.vestire.util.DIAS_ALERTA_STOCK
+import com.boho.vestire.util.Privacidad
 import com.boho.vestire.util.diasEnStock
 import com.boho.vestire.util.formatSoles
 import com.boho.vestire.util.porcentajeGanancia
@@ -142,7 +143,7 @@ fun ProductosScreen(onNuevo: () -> Unit, onEditar: (Long) -> Unit) {
                 BohoChip("Más antiguos", ordenAntiguos) { vm.onOrdenAntiguos(!ordenAntiguos) }
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Ganancia por defecto: $porcentaje%", style = MaterialTheme.typography.labelSmall, color = c.mute)
+                Text("Ganancia por defecto: ${if (Privacidad.activo) "••" else porcentaje.toString()}%", style = MaterialTheme.typography.labelSmall, color = c.mute)
                 TextButton(onClick = { dialogoPorcentaje = true }) {
                     Text("Cambiar", style = MaterialTheme.typography.bodyMedium, color = c.ink)
                 }
@@ -225,9 +226,9 @@ private fun ProductoCard(p: Producto, onClick: () -> Unit) {
     ) {
         FotoImagen(p.fotoPath, p.nombre, Modifier.fillMaxWidth().height(110.dp).clip(RoundedCornerShape(10.dp)), p.nombre.take(1).uppercase())
         Text(p.nombre, style = MaterialTheme.typography.titleMedium, color = c.ink, maxLines = 1)
-        Text("Compra ${formatSoles(p.precioCompra)} · Venta ${formatSoles(venta)}", style = MaterialTheme.typography.labelSmall, color = c.mute)
+        Text("Compra ${formatSoles(p.precioCompra)} · Venta ${formatSoles(venta, ocultable = false)}", style = MaterialTheme.typography.labelSmall, color = c.mute)
         Text(
-            "Ganas ${formatSoles(ganancia)}" + (pct?.let { " ($it%)" } ?: ""),
+            "Ganas ${formatSoles(ganancia)}" + (pct?.let { if (Privacidad.activo) "" else " ($it%)" } ?: ""),
             style = MaterialTheme.typography.labelSmall,
             color = if (ganancia < 0) c.debt else c.ok,
         )

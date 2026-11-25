@@ -49,6 +49,7 @@ import com.boho.vestire.ui.components.FotoImagen
 import com.boho.vestire.ui.components.rememberFotoPicker
 import com.boho.vestire.ui.theme.Boho
 import com.boho.vestire.util.DIAS_ALERTA_STOCK
+import com.boho.vestire.util.Privacidad
 import com.boho.vestire.util.diasEnStock
 import com.boho.vestire.util.formatSoles
 import com.boho.vestire.util.porcentajeGanancia
@@ -125,8 +126,8 @@ fun ProductoFormScreen(productoId: Long?, onTerminar: () -> Unit) {
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            BohoTextField(s.compra, vm::onCompra, "Precio de compra", Modifier.weight(1f), KeyboardType.Decimal, prefijo = "S/")
-            BohoTextField(s.porcentaje, vm::onPorcentaje, "Ganancia", Modifier.weight(0.7f), KeyboardType.Number, sufijo = "%")
+            BohoTextField(s.compra, vm::onCompra, "Precio de compra", Modifier.weight(1f), KeyboardType.Decimal, prefijo = "S/", ocultar = Privacidad.activo)
+            BohoTextField(s.porcentaje, vm::onPorcentaje, "Ganancia", Modifier.weight(0.7f), KeyboardType.Number, sufijo = "%", ocultar = Privacidad.activo)
         }
         BohoTextField(s.venta, vm::onVenta, "Precio de venta (puedes cambiarlo)", Modifier.fillMaxWidth(), KeyboardType.Decimal, prefijo = "S/")
 
@@ -136,7 +137,7 @@ fun ProductoFormScreen(productoId: Long?, onTerminar: () -> Unit) {
             val pct = porcentajeGanancia(compra, venta)
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    "Ganas ${formatSoles(g)}" + (pct?.let { " ($it%)" } ?: ""),
+                    "Ganas ${formatSoles(g)}" + (pct?.let { if (Privacidad.activo) "" else " ($it%)" } ?: ""),
                     style = MaterialTheme.typography.titleMedium, color = if (g < 0) c.debt else c.ok,
                 )
                 if (venta < compra) {
@@ -209,6 +210,8 @@ fun ProductoFormScreen(productoId: Long?, onTerminar: () -> Unit) {
             picker = picker,
             tieneFoto = i in s.fotos.indices,
             fotoArchivo = s.fotos.getOrNull(i),
+            fotosGaleria = s.fotos,
+            indiceInicial = i,
             onQuitar = { vm.quitarFoto(i) },
             onCerrar = { dialogoFoto = false },
             onHacerPrincipal = if (esPrincipalPosible) fun() { vm.hacerPrincipal(i) } else null,

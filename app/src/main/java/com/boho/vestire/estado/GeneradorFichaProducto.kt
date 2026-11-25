@@ -16,6 +16,7 @@ import android.text.TextUtils
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.res.ResourcesCompat
 import com.boho.vestire.R
+import com.boho.vestire.data.Producto
 import com.boho.vestire.ui.theme.BohoColors
 import com.boho.vestire.util.Imagenes
 import com.boho.vestire.util.formatSoles
@@ -27,7 +28,6 @@ import java.text.Normalizer
 import java.time.LocalDate
 import kotlin.math.max
 import kotlin.math.min
-import com.boho.vestire.data.Producto
 
 /**
  * Imagen del producto para mandar a clientas: sus fotos (1, 2 o 3), el nombre y el precio de venta.

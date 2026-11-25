@@ -47,7 +47,9 @@ fun DialogoFoto(
     onQuitar: () -> Unit,
     onCerrar: () -> Unit,
     onHacerPrincipal: (() -> Unit)? = null,
-    fotoArchivo: String? = null, // la foto de este cuadro (para poder verla en grande)
+    fotoArchivo: String? = null,            // la foto de este cuadro (para poder verla en grande)
+    fotosGaleria: List<String> = emptyList(), // todas las fotos, para deslizar entre ellas
+    indiceInicial: Int = 0,                   // con cuál empieza
 ) {
     val c = Boho.colors
     var viendo by remember { mutableStateOf(false) }
@@ -74,5 +76,8 @@ fun DialogoFoto(
         dismissButton = { TextButton(onClick = onCerrar) { Text("Cancelar", color = c.mute) } },
     )
 
-    if (viendo && fotoArchivo != null) VisorFoto(fotoArchivo) { viendo = false }
+    if (viendo && fotoArchivo != null) {
+        val lista = if (fotosGaleria.isNotEmpty()) fotosGaleria else listOf(fotoArchivo)
+        VisorFoto(lista, indiceInicial) { viendo = false }
+    }
 }
