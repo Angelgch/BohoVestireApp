@@ -6,6 +6,7 @@ import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,8 +35,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -82,6 +87,8 @@ fun ProductosScreen(onNuevo: () -> Unit, onEditar: (Long) -> Unit) {
     val scope = rememberCoroutineScope()
     var generando by remember { mutableStateOf(false) }
     var dialogoCatalogo by remember { mutableStateOf(false) }
+    var vistaPrevia by remember { mutableStateOf<Producto?>(null) } // producto cuya foto se ve en grande mientras se mantiene presionado
+    val haptico = LocalHapticFeedback.current
 
     // Arma las imágenes del catálogo y abre el menú de compartir
     fun compartirCatalogo(conPrecios: Boolean, unaPorProducto: Boolean) {
@@ -161,7 +168,14 @@ fun ProductosScreen(onNuevo: () -> Unit, onEditar: (Long) -> Unit) {
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    items(productos, key = { it.id }) { p -> ProductoCard(p) { onEditar(p.id) } }
+                    items(productos, key = { it.id }) { p ->
+                        ProductoCard(
+                            p,
+                            alAbrir = { onEditar(p.id) },
+                            alMantener = { haptico.performHapticFeedback(HapticFeedbackType.LongPress); vistaPrevia = p },
+                            alSoltar = { vistaPrevia = null },
+                        )
+                    }
                 }
             }
         }
@@ -170,6 +184,7 @@ fun ProductosScreen(onNuevo: () -> Unit, onEditar: (Long) -> Unit) {
             containerColor = c.btn, contentColor = c.btnInk,
             modifier = Modifier.align(Alignment.BottomEnd).padding(20.dp).semantics { contentDescription = "Agregar producto" },
         ) { Text("+", fontSize = 26.sp) }
+        vistaPrevia?.let { VistaPreviaProducto(it) }
     }
 
     if (dialogoCatalogo) {
@@ -213,7 +228,7 @@ fun ProductosScreen(onNuevo: () -> Unit, onEditar: (Long) -> Unit) {
 }
 
 @Composable
-private fun ProductoCard(p: Producto, onClick: () -> Unit) {
+private fun ProductoCard(p: Producto, alAbrir: () -> Unit, alMantener: () -> Unit, alSoltar: () -> Unit) {
     val c = Boho.colors
     val forma = RoundedCornerShape(14.dp)
     val venta = p.precioVendido ?: p.precioVenta
@@ -221,7 +236,15 @@ private fun ProductoCard(p: Producto, onClick: () -> Unit) {
     val pct = porcentajeGanancia(p.precioCompra, venta)
 
     Column(
-        Modifier.clip(forma).background(c.card, forma).border(1.dp, c.line, forma).clickable(onClick = onClick).padding(10.dp),
+        Modifier.clip(forma).background(c.card, forma).border(1.dp, c.line, forma).pointerInput(p.id) {
+            detectTapGestures(
+                onPress = { tryAwaitRelease(); alSoltar() },
+                onLongPress = { alMantener() },
+                onTap = { alAbrir() },
+            )
+        }
+            .semantics { onClick(label = "Abrir ${p.nombre}") { alAbrir(); true } }
+            .padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         FotoImagen(p.fotoPath, p.nombre, Modifier.fillMaxWidth().height(110.dp).clip(RoundedCornerShape(10.dp)), p.nombre.take(1).uppercase())
