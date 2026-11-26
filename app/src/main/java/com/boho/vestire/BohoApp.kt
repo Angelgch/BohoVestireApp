@@ -1,5 +1,7 @@
 package com.boho.vestire
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ModalNavigationDrawer
@@ -20,6 +22,8 @@ import com.boho.vestire.navigation.Screen
 import com.boho.vestire.seguridad.Huella
 import com.boho.vestire.ui.components.BohoTopBar
 import com.boho.vestire.ui.login.LoginScreen
+import com.boho.vestire.ui.products.VistaPreviaGlobal
+import com.boho.vestire.ui.products.VistaPreviaProducto
 import com.boho.vestire.ui.theme.AppStyle
 import com.boho.vestire.ui.theme.Boho
 import com.boho.vestire.ui.theme.BohoTheme
@@ -50,54 +54,59 @@ private fun ContenidoPrincipal(app: BohoApplication, estilo: AppStyle) {
     val scope = rememberCoroutineScope()
     val currentRoute = navController.currentBackStackEntryAsState().value?.destination?.route
 
-    ModalNavigationDrawer(
-        drawerState = drawerState,
-        drawerContent = {
-            AppDrawerContent(
-                currentRoute = currentRoute,
-                style = estilo,
-                privado = Privacidad.activo,
-                textoRespaldo = "Último respaldo: ${textoUltimoRespaldo(ultimoRespaldo)}",
-                onNavigate = { screen ->
-                    scope.launch { drawerState.close() }
-                    navController.navigate(screen.route) {
-                        popUpTo(Screen.Inicio.route) { saveState = true }
-                        launchSingleTop = true
-                        restoreState = true
-                    }
-                },
-                onToggleStyle = {
-                    app.ajustes.setEstilo(if (estilo == AppStyle.LOGO) AppStyle.CALIDO.name else AppStyle.LOGO.name)
-                },
-                onTogglePrivado = { app.ajustes.setModoPrivado(!Privacidad.activo) },
-                huellaDisponible = huellaDisponible,
-                huellaActiva = huellaActiva,
-                onToggleHuella = {
-                    if (huellaActiva) {
-                        app.ajustes.setHuella(false)
-                    } else {
-                        // se confirma con la huella antes de activarla
-                        Huella.pedir(
-                            context, "Activar huella", "Confirma con tu huella", "Cancelar",
-                            alExito = { app.ajustes.setHuella(true) },
-                            alFallar = { },
-                        )
-                    }
-                },
-                onLogout = { app.sesion.cerrar() },
-            )
-        },
-    ) {
-        Scaffold(
-            containerColor = Boho.colors.bg,
-            topBar = {
-                BohoTopBar(
-                    onMenu = { scope.launch { drawerState.open() } },
-                    onProfile = { /* luego: perfil */ },
+    Box(Modifier.fillMaxSize()) {
+        ModalNavigationDrawer(
+            drawerState = drawerState,
+            drawerContent = {
+                AppDrawerContent(
+                    currentRoute = currentRoute,
+                    style = estilo,
+                    privado = Privacidad.activo,
+                    textoRespaldo = "Último respaldo: ${textoUltimoRespaldo(ultimoRespaldo)}",
+                    onNavigate = { screen ->
+                        scope.launch { drawerState.close() }
+                        navController.navigate(screen.route) {
+                            popUpTo(Screen.Inicio.route) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    },
+                    onToggleStyle = {
+                        app.ajustes.setEstilo(if (estilo == AppStyle.LOGO) AppStyle.CALIDO.name else AppStyle.LOGO.name)
+                    },
+                    onTogglePrivado = { app.ajustes.setModoPrivado(!Privacidad.activo) },
+                    huellaDisponible = huellaDisponible,
+                    huellaActiva = huellaActiva,
+                    onToggleHuella = {
+                        if (huellaActiva) {
+                            app.ajustes.setHuella(false)
+                        } else {
+                            // se confirma con la huella antes de activarla
+                            Huella.pedir(
+                                context, "Activar huella", "Confirma con tu huella", "Cancelar",
+                                alExito = { app.ajustes.setHuella(true) },
+                                alFallar = { },
+                            )
+                        }
+                    },
+                    onLogout = { app.sesion.cerrar() },
                 )
             },
-        ) { padding ->
-            AppNavHost(navController, Modifier.padding(padding))
+        ) {
+            Scaffold(
+                containerColor = Boho.colors.bg,
+                topBar = {
+                    BohoTopBar(
+                        onMenu = { scope.launch { drawerState.open() } },
+                        onProfile = { /* luego: perfil */ },
+                    )
+                },
+            ) { padding ->
+                AppNavHost(navController, Modifier.padding(padding))
+            }
         }
+
+        // Vista previa de producto: encima de todo, incluida la barra de arriba
+        VistaPreviaGlobal.producto?.let { VistaPreviaProducto(it) }
     }
 }

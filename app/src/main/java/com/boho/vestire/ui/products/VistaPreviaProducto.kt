@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -27,6 +28,14 @@ import androidx.compose.ui.unit.dp
 import com.boho.vestire.data.Producto
 import com.boho.vestire.ui.components.FotoImagen
 import kotlinx.coroutines.delay
+
+/**
+ * Qué producto se está viendo en grande ahora mismo (null = ninguno).
+ * Vive aquí, y no dentro de la pantalla, para que BohoApp la dibuje por encima de TODO (también de la barra de arriba).
+ */
+object VistaPreviaGlobal {
+    var producto by mutableStateOf<Producto?>(null)
+}
 
 /**
  * Vista previa grande de las fotos del producto, mientras se mantiene presionada su tarjeta.

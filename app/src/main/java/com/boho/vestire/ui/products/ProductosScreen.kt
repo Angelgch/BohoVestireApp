@@ -26,6 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -87,8 +88,8 @@ fun ProductosScreen(onNuevo: () -> Unit, onEditar: (Long) -> Unit) {
     val scope = rememberCoroutineScope()
     var generando by remember { mutableStateOf(false) }
     var dialogoCatalogo by remember { mutableStateOf(false) }
-    var vistaPrevia by remember { mutableStateOf<Producto?>(null) } // producto cuya foto se ve en grande mientras se mantiene presionado
     val haptico = LocalHapticFeedback.current
+    DisposableEffect(Unit) { onDispose { VistaPreviaGlobal.producto = null } }
 
     // Arma las imágenes del catálogo y abre el menú de compartir
     fun compartirCatalogo(conPrecios: Boolean, unaPorProducto: Boolean) {
@@ -172,8 +173,8 @@ fun ProductosScreen(onNuevo: () -> Unit, onEditar: (Long) -> Unit) {
                         ProductoCard(
                             p,
                             alAbrir = { onEditar(p.id) },
-                            alMantener = { haptico.performHapticFeedback(HapticFeedbackType.LongPress); vistaPrevia = p },
-                            alSoltar = { vistaPrevia = null },
+                            alMantener = { haptico.performHapticFeedback(HapticFeedbackType.LongPress); VistaPreviaGlobal.producto = p },
+                            alSoltar = { VistaPreviaGlobal.producto = null },
                         )
                     }
                 }
@@ -184,7 +185,6 @@ fun ProductosScreen(onNuevo: () -> Unit, onEditar: (Long) -> Unit) {
             containerColor = c.btn, contentColor = c.btnInk,
             modifier = Modifier.align(Alignment.BottomEnd).padding(20.dp).semantics { contentDescription = "Agregar producto" },
         ) { Text("+", fontSize = 26.sp) }
-        vistaPrevia?.let { VistaPreviaProducto(it) }
     }
 
     if (dialogoCatalogo) {
