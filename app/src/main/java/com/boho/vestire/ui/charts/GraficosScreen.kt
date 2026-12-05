@@ -31,7 +31,6 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.boho.vestire.BohoApplication
 import com.boho.vestire.data.NOMBRES_MESES
 import com.boho.vestire.ui.components.BohoButton
-import com.boho.vestire.ui.components.BohoChip
 import com.boho.vestire.ui.components.BohoDesplegable
 import com.boho.vestire.ui.components.GraficoBarras
 import com.boho.vestire.ui.components.LeyendaBarras
@@ -51,7 +50,8 @@ fun GraficosScreen() {
     val anio by vm.anio.collectAsState()
     val mes by vm.mes.collectAsState()
     val anios by vm.anios.collectAsState()
-    val vista by vm.vista.collectAsState()
+    val gananciaPor by vm.gananciaPor.collectAsState()
+    val ordenDeuda by vm.ordenDeuda.collectAsState()
     val resumen by vm.resumen.collectAsState()
     val deudores by vm.deudores.collectAsState()
     var exportando by remember { mutableStateOf(false) }
@@ -122,23 +122,35 @@ fun GraficosScreen() {
             LeyendaBarras()
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            VistaRanking.entries.forEach { v -> BohoChip(v.etiqueta, vista == v) { vm.setVista(v) } }
+        // ---------- Ganancias por producto o por cliente (del período elegido) ----------
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Ganancias por", style = MaterialTheme.typography.titleMedium, color = c.ink)
+            BohoDesplegable(
+                listOf("Producto" to GananciaPor.PRODUCTO, "Cliente" to GananciaPor.CLIENTE),
+                gananciaPor, vm::setGananciaPor, Modifier.weight(1f),
+            )
+        }
+        Text("Ganancia de lo que vendiste en este período", style = MaterialTheme.typography.labelSmall, color = c.mute)
+        val ganancias = if (gananciaPor == GananciaPor.PRODUCTO) r.porProducto else r.porCliente
+        if (ganancias.isEmpty()) {
+            Text("No hay ventas en este período.", style = MaterialTheme.typography.bodyMedium, color = c.mute)
+        } else {
+            RankingBarras(ganancias, c.bar3)
         }
 
-        val (items, nota, color) = when (vista) {
-            VistaRanking.PRODUCTO -> Triple(r.porProducto, "Ganancia de lo que vendiste en este período", c.bar3)
-            VistaRanking.CLIENTE -> Triple(r.porCliente, "Ganancia de lo que vendiste en este período", c.bar3)
-            VistaRanking.DEUDA -> Triple(deudores, "Saldo pendiente de hoy", c.debt)
-        }
-        Text(nota, style = MaterialTheme.typography.labelSmall, color = c.mute)
-        if (items.isEmpty()) {
-            Text(
-                if (vista == VistaRanking.DEUDA) "Nadie te debe nada por ahora." else "No hay ventas en este período.",
-                style = MaterialTheme.typography.bodyMedium, color = c.mute,
+        // ---------- Clientes: quién debe más / quién debe menos ----------
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Clientes", style = MaterialTheme.typography.titleMedium, color = c.ink)
+            BohoDesplegable(
+                listOf("Quién debe más" to OrdenDeuda.MAS, "Quién debe menos" to OrdenDeuda.MENOS),
+                ordenDeuda, vm::setOrdenDeuda, Modifier.weight(1f),
             )
+        }
+        Text("Saldo pendiente de hoy", style = MaterialTheme.typography.labelSmall, color = c.mute)
+        if (deudores.isEmpty()) {
+            Text("Nadie te debe nada por ahora.", style = MaterialTheme.typography.bodyMedium, color = c.mute)
         } else {
-            RankingBarras(items, color)
+            RankingBarras(deudores, c.debt)
         }
     }
 }

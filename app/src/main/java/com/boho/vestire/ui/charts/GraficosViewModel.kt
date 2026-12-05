@@ -13,15 +13,14 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 
-enum class VistaRanking(val etiqueta: String) {
-    PRODUCTO("Por producto"), CLIENTE("Por cliente"), DEUDA("Quién debe más")
-}
+enum class GananciaPor { PRODUCTO, CLIENTE }
+
+enum class OrdenDeuda { MAS, MENOS } // quién debe más / quién debe menos
 
 class GraficosViewModel(repo: BohoRepository) : ViewModel() {
     private val activo = SharingStarted.WhileSubscribed(5_000)
@@ -35,8 +34,11 @@ class GraficosViewModel(repo: BohoRepository) : ViewModel() {
     private val _mes = MutableStateFlow(hoy.monthValue)
     val mes: StateFlow<Int> = _mes.asStateFlow()
 
-    private val _vista = MutableStateFlow(VistaRanking.PRODUCTO)
-    val vista: StateFlow<VistaRanking> = _vista.asStateFlow()
+    private val _gananciaPor = MutableStateFlow(GananciaPor.PRODUCTO)
+    val gananciaPor: StateFlow<GananciaPor> = _gananciaPor.asStateFlow()
+
+    private val _ordenDeuda = MutableStateFlow(OrdenDeuda.MAS)
+    val ordenDeuda: StateFlow<OrdenDeuda> = _ordenDeuda.asStateFlow()
 
     /** Los años que se pueden elegir: desde el primer movimiento que hay registrado hasta el año actual. */
     val anios: StateFlow<List<Int>> = combine(repo.productosActivos(), repo.pagosActivos()) { productos, pagos ->
@@ -55,8 +57,11 @@ class GraficosViewModel(repo: BohoRepository) : ViewModel() {
         calcularResumen(periodo, desplazamiento, productos, pagos, clientes.associate { it.cliente.id to it.cliente.nombre }, hoy)
     }.stateIn(viewModelScope, activo, null)
 
-    val deudores: StateFlow<List<Pair<String, Long>>> = repo.clientesConSaldo().map { lista ->
-        lista.filter { it.saldo > 0 }.sortedByDescending { it.saldo }.take(8).map { it.cliente.nombre to it.saldo }
+    /** Clientes que deben algo, del que más debe al que menos (o al revés, según el filtro). */
+    val deudores: StateFlow<List<Pair<String, Long>>> = combine(repo.clientesConSaldo(), _ordenDeuda) { lista, orden ->
+        val conDeuda = lista.filter { it.saldo > 0 }
+        val ordenados = if (orden == OrdenDeuda.MAS) conDeuda.sortedByDescending { it.saldo } else conDeuda.sortedBy { it.saldo }
+        ordenados.take(10).map { it.cliente.nombre to it.saldo }
     }.stateIn(viewModelScope, activo, emptyList())
 
     fun setAnio(valor: Int) {
@@ -66,7 +71,8 @@ class GraficosViewModel(repo: BohoRepository) : ViewModel() {
     }
 
     fun setMes(valor: Int) { _mes.value = valor }
-    fun setVista(v: VistaRanking) { _vista.value = v }
+    fun setGananciaPor(valor: GananciaPor) { _gananciaPor.value = valor }
+    fun setOrdenDeuda(valor: OrdenDeuda) { _ordenDeuda.value = valor }
 
     /** El período que está elegido ahora, para exportarlo a Excel. */
     fun periodoElegido(): Pair<Periodo, Int> = periodoDe(_anio.value, _mes.value, hoy)
