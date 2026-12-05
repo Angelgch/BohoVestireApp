@@ -19,6 +19,8 @@ data class ResumenPeriodo(
     val ganancia: Long,                        // (precio vendido - precio compra) de lo vendido en el período
     val porProducto: List<Pair<String, Long>>, // ganancia por producto, de mayor a menor
     val porCliente: List<Pair<String, Long>>,  // ganancia por cliente, de mayor a menor
+    val desde: LocalDate,                      // primer día del período
+    val hasta: LocalDate,                      // día en que termina (NO incluido)
 )
 
 private val MESES = listOf("Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre")
@@ -100,5 +102,20 @@ fun calcularResumen(
         porCliente = vendidos.groupBy { it.clienteId }
             .map { (id, lista) -> (nombresClientes[id] ?: "Cliente") to lista.sumOf { gananciaDe(it) } }
             .sortedByDescending { it.second }.take(5),
+        desde = desde,
+        hasta = hasta,
     )
+}
+
+/** Los 12 meses, para los filtros. */
+val NOMBRES_MESES: List<String> get() = MESES
+
+/**
+ * Traduce lo que elige en los filtros (año + mes) al período que entiende calcularResumen.
+ * mes: -1 = esta semana, 0 = todos los meses del año, 1..12 = ese mes.
+ */
+fun periodoDe(anio: Int, mes: Int, hoy: LocalDate = LocalDate.now()): Pair<Periodo, Int> = when (mes) {
+    -1 -> Periodo.SEMANA to 0
+    0 -> Periodo.ANIO to (anio - hoy.year)
+    else -> Periodo.MES to ((anio - hoy.year) * 12 + (mes - hoy.monthValue))
 }

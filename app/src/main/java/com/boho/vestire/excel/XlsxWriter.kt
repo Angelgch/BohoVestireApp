@@ -38,13 +38,33 @@ class Hoja internal constructor(
     internal class Fila(val celdas: List<Celda>, val altoPt: Double?)
     internal class Imagen(val fila: Int, val columna: Int, val medio: Int, val anchoPx: Int, val altoPx: Int)
 
+    internal class Grafico(
+        val titulo: String, val colCategorias: Int, val colsSeries: List<Int>,
+        val filaEncabezado: Int, val primeraFila: Int, val ultimaFila: Int,
+        val filaAncla: Int, val colAncla: Int, val anchoPx: Int, val altoPx: Int, val colores: List<String>,
+    )
+
     internal val filas = mutableListOf<Fila>()
     internal val imagenes = mutableListOf<Imagen>()
+    internal val graficos = mutableListOf<Grafico>()
 
     /** Agrega una fila y devuelve su número (empezando en 0). */
     fun fila(celdas: List<Celda>, altoPt: Double? = null): Int {
         filas += Fila(celdas, altoPt)
         return filas.size - 1
+    }
+
+    /**
+     * Gráfico de barras de Excel hecho con los datos de esta misma hoja (se actualiza si cambias las celdas).
+     * Las filas y columnas empiezan en 0. Las barras salen de `colsSeries`; los nombres de abajo, de `colCategorias`.
+     */
+    fun graficoBarras(
+        titulo: String, colCategorias: Int, colsSeries: List<Int>,
+        filaEncabezado: Int, primeraFila: Int, ultimaFila: Int,
+        filaAncla: Int, colAncla: Int, anchoPx: Int = 640, altoPx: Int = 340,
+        colores: List<String> = listOf("444343", "9B9A9A"),
+    ) {
+        graficos += Grafico(titulo, colCategorias, colsSeries, filaEncabezado, primeraFila, ultimaFila, filaAncla, colAncla, anchoPx, altoPx, colores)
     }
 
     /** Pone una imagen (ya agregada con LibroXlsx.agregarMedio) sobre una celda. */
@@ -70,23 +90,31 @@ class LibroXlsx {
 
     fun escribir(salida: OutputStream) {
         require(hojas.isNotEmpty()) { "El libro necesita al menos una hoja" }
-        val conDibujo = hojas.filter { it.imagenes.isNotEmpty() }
+        val conDibujo = hojas.filter { it.imagenes.isNotEmpty() || it.graficos.isNotEmpty() }
+        // numeración de los gráficos en todo el libro: chart1, chart2...
+        val idsGraficos = HashMap<Hoja, List<Int>>()
+        var contador = 0
+        hojas.forEach { h -> idsGraficos[h] = h.graficos.map { ++contador } }
+        val totalGraficos = contador
+
         ZipOutputStream(salida).use { zip ->
             fun parte(nombre: String, contenido: String) {
                 zip.putNextEntry(ZipEntry(nombre)); zip.write(contenido.toByteArray(Charsets.UTF_8)); zip.closeEntry()
             }
-            parte("[Content_Types].xml", contentTypes(conDibujo.size))
+            parte("[Content_Types].xml", contentTypes(conDibujo.size, totalGraficos))
             parte("_rels/.rels", RELS_RAIZ)
             parte("xl/workbook.xml", workbookXml())
             parte("xl/_rels/workbook.xml.rels", workbookRels())
             parte("xl/styles.xml", ESTILOS_XML)
             hojas.forEachIndexed { i, h ->
-                val idDibujo = if (h.imagenes.isEmpty()) 0 else conDibujo.indexOf(h) + 1
+                val idDibujo = if (h in conDibujo) conDibujo.indexOf(h) + 1 else 0
                 parte("xl/worksheets/sheet${i + 1}.xml", hojaXml(h, seleccionada = i == 0, conDibujo = idDibujo > 0))
                 if (idDibujo > 0) {
+                    val ids = idsGraficos[h] ?: emptyList()
                     parte("xl/worksheets/_rels/sheet${i + 1}.xml.rels", relsHoja(idDibujo))
                     parte("xl/drawings/drawing$idDibujo.xml", dibujoXml(h))
-                    parte("xl/drawings/_rels/drawing$idDibujo.xml.rels", relsDibujo(h))
+                    parte("xl/drawings/_rels/drawing$idDibujo.xml.rels", relsDibujo(h, ids))
+                    h.graficos.forEachIndexed { k, g -> parte("xl/charts/chart${ids[k]}.xml", graficoXml(h, g)) }
                 }
             }
             medios.forEachIndexed { i, bytes ->
@@ -97,7 +125,7 @@ class LibroXlsx {
 
     // ---------------- piezas XML ----------------
 
-    private fun contentTypes(dibujos: Int): String = buildString {
+    private fun contentTypes(dibujos: Int, graficos: Int): String = buildString {
         append(CABECERA)
         append("""<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">""")
         append("""<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>""")
@@ -107,6 +135,7 @@ class LibroXlsx {
         append("""<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>""")
         for (i in 1..hojas.size) append("""<Override PartName="/xl/worksheets/sheet$i.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>""")
         for (i in 1..dibujos) append("""<Override PartName="/xl/drawings/drawing$i.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>""")
+        for (i in 1..graficos) append("""<Override PartName="/xl/charts/chart$i.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/>""")
         append("</Types>")
     }
 
@@ -128,11 +157,14 @@ class LibroXlsx {
     private fun relsHoja(idDibujo: Int): String =
         """$CABECERA<Relationships xmlns="$NS_REL"><Relationship Id="rId1" Type="$TIPO_DIBUJO" Target="../drawings/drawing$idDibujo.xml"/></Relationships>"""
 
-    private fun relsDibujo(h: Hoja): String = buildString {
+    private fun relsDibujo(h: Hoja, idsGraficos: List<Int>): String = buildString {
         append(CABECERA)
         append("""<Relationships xmlns="$NS_REL">""")
         h.imagenes.forEachIndexed { k, img ->
             append("""<Relationship Id="rId${k + 1}" Type="$TIPO_IMAGEN" Target="../media/image${img.medio}.jpeg"/>""")
+        }
+        idsGraficos.forEachIndexed { k, id ->
+            append("""<Relationship Id="rId${h.imagenes.size + k + 1}" Type="$TIPO_GRAFICO" Target="../charts/chart$id.xml"/>""")
         }
         append("</Relationships>")
     }
@@ -183,7 +215,56 @@ class LibroXlsx {
             append("""<xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="$cx" cy="$cy"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr>""")
             append("</xdr:pic><xdr:clientData/></xdr:oneCellAnchor>")
         }
+        h.graficos.forEachIndexed { k, g ->
+            val cx = g.anchoPx * EMU_POR_PX
+            val cy = g.altoPx * EMU_POR_PX
+            append("<xdr:oneCellAnchor>")
+            append("<xdr:from><xdr:col>${g.colAncla}</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>${g.filaAncla}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from>")
+            append("""<xdr:ext cx="$cx" cy="$cy"/>""")
+            append("""<xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="${h.imagenes.size + k + 2}" name="Gráfico ${k + 1}"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr>""")
+            append("""<xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm>""")
+            append("""<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart xmlns:c="$NS_CHART" r:id="rId${h.imagenes.size + k + 1}"/></a:graphicData></a:graphic>""")
+            append("</xdr:graphicFrame><xdr:clientData/></xdr:oneCellAnchor>")
+        }
         append("</xdr:wsDr>")
+    }
+
+    /** Texto o número de una celda ya escrita, para guardar copia (caché) dentro del gráfico. */
+    private fun valorTexto(h: Hoja, fila: Int, col: Int): String = when (val c = h.filas.getOrNull(fila)?.celdas?.getOrNull(col)) {
+        is Texto -> c.valor
+        is Numero -> BigDecimal.valueOf(c.valor).toPlainString()
+        else -> ""
+    }
+
+    private fun valorNumero(h: Hoja, fila: Int, col: Int): String = when (val c = h.filas.getOrNull(fila)?.celdas?.getOrNull(col)) {
+        is Numero -> BigDecimal.valueOf(c.valor).toPlainString()
+        else -> "0"
+    }
+
+    private fun graficoXml(h: Hoja, g: Hoja.Grafico): String = buildString {
+        val hoja = "'" + h.nombre.replace("'", "''") + "'"
+        fun ref(col: Int, desde: Int, hasta: Int) = "$hoja!\$${letra(col)}\$${desde + 1}:\$${letra(col)}\$${hasta + 1}"
+        val filas = g.primeraFila..g.ultimaFila
+        append(CABECERA)
+        append("""<chartSpace xmlns="$NS_CHART" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="$NS_R">""")
+        append("""<chart><title><tx><rich><a:bodyPr/><a:p><a:pPr><a:defRPr/></a:pPr><a:r><a:t>${esc(g.titulo)}</a:t></a:r></a:p></rich></tx><overlay val="0"/></title>""")
+        append("""<autoTitleDeleted val="0"/><plotArea><layout/><barChart><barDir val="col"/><grouping val="clustered"/><varyColors val="0"/>""")
+        g.colsSeries.forEachIndexed { s, col ->
+            val color = g.colores.getOrElse(s) { "444343" }
+            append("""<ser><idx val="$s"/><order val="$s"/>""")
+            append("""<tx><strRef><f>$hoja!${"$"}${letra(col)}${"$"}${g.filaEncabezado + 1}</f><strCache><ptCount val="1"/><pt idx="0"><v>${esc(valorTexto(h, g.filaEncabezado, col))}</v></pt></strCache></strRef></tx>""")
+            append("""<spPr><a:solidFill><a:srgbClr val="$color"/></a:solidFill></spPr><invertIfNegative val="0"/>""")
+            append("""<cat><strRef><f>${ref(g.colCategorias, g.primeraFila, g.ultimaFila)}</f><strCache><ptCount val="${filas.count()}"/>""")
+            filas.forEachIndexed { i, f -> append("""<pt idx="$i"><v>${esc(valorTexto(h, f, g.colCategorias))}</v></pt>""") }
+            append("</strCache></strRef></cat>")
+            append("""<val><numRef><f>${ref(col, g.primeraFila, g.ultimaFila)}</f><numCache><formatCode>General</formatCode><ptCount val="${filas.count()}"/>""")
+            filas.forEachIndexed { i, f -> append("""<pt idx="$i"><v>${valorNumero(h, f, col)}</v></pt>""") }
+            append("</numCache></numRef></val></ser>")
+        }
+        append("""<gapWidth val="80"/><axId val="111111"/><axId val="222222"/></barChart>""")
+        append("""<catAx><axId val="111111"/><scaling><orientation val="minMax"/></scaling><delete val="0"/><axPos val="b"/><numFmt formatCode="General" sourceLinked="0"/><majorTickMark val="none"/><minorTickMark val="none"/><tickLblPos val="nextTo"/><crossAx val="222222"/><crosses val="autoZero"/><auto val="1"/><lblAlgn val="ctr"/><lblOffset val="100"/></catAx>""")
+        append("""<valAx><axId val="222222"/><scaling><orientation val="minMax"/></scaling><delete val="0"/><axPos val="l"/><majorGridlines/><numFmt formatCode="General" sourceLinked="0"/><majorTickMark val="none"/><minorTickMark val="none"/><tickLblPos val="nextTo"/><crossAx val="111111"/><crosses val="autoZero"/><crossBetween val="between"/></valAx>""")
+        append("""</plotArea><legend><legendPos val="b"/><overlay val="0"/></legend><plotVisOnly val="1"/><dispBlanksAs val="gap"/></chart></chartSpace>""")
     }
 
     private companion object {
@@ -196,6 +277,8 @@ class LibroXlsx {
         const val TIPO_ESTILOS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles"
         const val TIPO_DIBUJO = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing"
         const val TIPO_IMAGEN = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/image"
+        const val TIPO_GRAFICO = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart"
+        const val NS_CHART = "http://schemas.openxmlformats.org/drawingml/2006/chart"
         const val RELS_RAIZ = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>"""
 
         /*

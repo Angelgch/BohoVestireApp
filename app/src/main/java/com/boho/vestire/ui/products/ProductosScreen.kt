@@ -54,7 +54,7 @@ import com.boho.vestire.BohoApplication
 import com.boho.vestire.data.Producto
 import com.boho.vestire.data.enStock
 import com.boho.vestire.ui.components.BohoButton
-import com.boho.vestire.ui.components.BohoChip
+import com.boho.vestire.ui.components.BohoDesplegable
 import com.boho.vestire.ui.components.BohoTextField
 import com.boho.vestire.ui.components.FotoImagen
 import com.boho.vestire.ui.theme.Boho
@@ -143,13 +143,12 @@ fun ProductosScreen(onNuevo: () -> Unit, onEditar: (Long) -> Unit) {
                 )
             }
             BohoTextField(busqueda, vm::onBusqueda, "Buscar producto", Modifier.fillMaxWidth())
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FiltroProductos.entries.forEach { f -> BohoChip(f.etiqueta, filtro == f) { vm.onFiltro(f) } }
+            // Dos filtros desplegables en una fila: qué mostrar (por defecto "En stock") y en qué orden (por defecto "Recientes")
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                BohoDesplegable(FiltroProductos.entries.map { it.etiqueta to it }, filtro, vm::onFiltro, Modifier.weight(1f))
+                BohoDesplegable(listOf("Recientes" to false, "Más antiguos" to true), ordenAntiguos, vm::onOrdenAntiguos, Modifier.weight(1f))
             }
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FiltroCategoria(categorias, categoriaSel, vm::onCategoria, Modifier.weight(1f))
-                BohoChip("Más antiguos", ordenAntiguos) { vm.onOrdenAntiguos(!ordenAntiguos) }
-            }
+            FiltroCategoria(categorias, categoriaSel, vm::onCategoria, Modifier.fillMaxWidth())
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("Ganancia por defecto: ${if (Privacidad.activo) "••" else porcentaje.toString()}%", style = MaterialTheme.typography.labelSmall, color = c.mute)
                 TextButton(onClick = { dialogoPorcentaje = true }) {

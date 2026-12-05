@@ -4,6 +4,8 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import com.boho.vestire.data.BohoRepository
+import com.boho.vestire.data.Periodo
+import com.boho.vestire.data.calcularResumen
 import com.boho.vestire.util.Imagenes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -26,6 +28,20 @@ class ExportadorExcel(private val context: Context, private val repo: BohoReposi
         val libro = construirLibro(tipo, datos, FotosMiniatura { nombre -> miniatura(nombre) })
         val carpeta = File(context.cacheDir, "exportaciones").apply { mkdirs(); listFiles()?.forEach { it.delete() } }
         val archivo = File(carpeta, "boho_${tipo.nombreArchivo}_${LocalDate.now()}.xlsx")
+        FileOutputStream(archivo).use { libro.escribir(it) }
+        archivo
+    }
+
+    /** Excel de los gráficos del período elegido (un mes, un año o la semana), con sus datos y su gráfico. */
+    suspend fun exportarGraficos(periodo: Periodo, desplazamiento: Int): File = withContext(Dispatchers.IO) {
+        val productos = repo.productosActivos().first()
+        val pagos = repo.pagosActivos().first()
+        val clientes = repo.clientesConSaldo().first()
+        val resumen = calcularResumen(periodo, desplazamiento, productos, pagos, clientes.associate { it.cliente.id to it.cliente.nombre })
+        val libro = construirLibroGraficos(resumen, productos, pagos, clientes)
+        val carpeta = File(context.cacheDir, "exportaciones").apply { mkdirs(); listFiles()?.forEach { it.delete() } }
+        val etiqueta = resumen.titulo.lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_')
+        val archivo = File(carpeta, "boho_graficos_$etiqueta.xlsx")
         FileOutputStream(archivo).use { libro.escribir(it) }
         archivo
     }
