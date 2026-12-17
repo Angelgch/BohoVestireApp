@@ -22,7 +22,13 @@ import com.boho.vestire.ui.theme.Boho
 
 /** Desplegable para filtrar la lista de productos por categoría. */
 @Composable
-fun FiltroCategoria(categorias: List<Categoria>, seleccionada: Long?, onElegir: (Long?) -> Unit, modifier: Modifier = Modifier) {
+fun FiltroCategoria(
+    categorias: List<Categoria>,
+    seleccionada: Long?,
+    onElegir: (Long?) -> Unit,
+    modifier: Modifier = Modifier,
+    alAdministrar: (() -> Unit)? = null, // abre la ventana para editar y borrar categorías
+) {
     val c = Boho.colors
     var abierto by remember { mutableStateOf(false) }
     val nombre = categorias.firstOrNull { it.id == seleccionada }?.nombre ?: "Todas"
@@ -32,6 +38,10 @@ fun FiltroCategoria(categorias: List<Categoria>, seleccionada: Long?, onElegir: 
             DropdownMenuItem(text = { Text("Todas", color = c.ink) }, onClick = { onElegir(null); abierto = false })
             categorias.forEach { cat ->
                 DropdownMenuItem(text = { Text(cat.nombre, color = c.ink) }, onClick = { onElegir(cat.id); abierto = false })
+            }
+            if (alAdministrar != null && categorias.isNotEmpty()) {
+                HorizontalDivider(color = c.line)
+                DropdownMenuItem(text = { Text("Administrar categorías…", color = c.ink) }, onClick = { abierto = false; alAdministrar() })
             }
         }
     }

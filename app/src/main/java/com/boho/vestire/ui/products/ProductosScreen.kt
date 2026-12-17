@@ -84,6 +84,8 @@ fun ProductosScreen(onNuevo: () -> Unit, onEditar: (Long) -> Unit) {
     val categorias by vm.categorias.collectAsState()
     val categoriaSel by vm.categoria.collectAsState()
     val ordenAntiguos by vm.ordenAntiguos.collectAsState()
+    val conteos by vm.conteos.collectAsState()
+    var dialogoCategorias by remember { mutableStateOf(false) }
     var dialogoPorcentaje by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     var generando by remember { mutableStateOf(false) }
@@ -148,7 +150,7 @@ fun ProductosScreen(onNuevo: () -> Unit, onEditar: (Long) -> Unit) {
                 BohoDesplegable(FiltroProductos.entries.map { it.etiqueta to it }, filtro, vm::onFiltro, Modifier.weight(1f))
                 BohoDesplegable(listOf("Recientes" to false, "Más antiguos" to true), ordenAntiguos, vm::onOrdenAntiguos, Modifier.weight(1f))
             }
-            FiltroCategoria(categorias, categoriaSel, vm::onCategoria, Modifier.fillMaxWidth())
+            FiltroCategoria(categorias, categoriaSel, vm::onCategoria, Modifier.fillMaxWidth(), alAdministrar = { dialogoCategorias = true })
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("Ganancia por defecto: ${if (Privacidad.activo) "••" else porcentaje.toString()}%", style = MaterialTheme.typography.labelSmall, color = c.mute)
                 TextButton(onClick = { dialogoPorcentaje = true }) {
@@ -184,6 +186,16 @@ fun ProductosScreen(onNuevo: () -> Unit, onEditar: (Long) -> Unit) {
             containerColor = c.btn, contentColor = c.btnInk,
             modifier = Modifier.align(Alignment.BottomEnd).padding(20.dp).semantics { contentDescription = "Agregar producto" },
         ) { Text("+", fontSize = 26.sp) }
+    }
+
+    if (dialogoCategorias) {
+        CategoriasDialog(
+            categorias = categorias,
+            conteos = conteos,
+            alRenombrar = vm::renombrarCategoria,
+            alEliminar = vm::eliminarCategoria,
+            alCerrar = { dialogoCategorias = false },
+        )
     }
 
     if (dialogoCatalogo) {

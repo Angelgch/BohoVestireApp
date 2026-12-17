@@ -98,6 +98,10 @@ interface ProductoDao {
     @Query("DELETE FROM producto WHERE id = :id")
     suspend fun borrar(id: Long)
 
+    // Al borrar una categoría, sus productos quedan "sin categoría" (los productos NO se borran)
+    @Query("UPDATE producto SET categoriaId = NULL WHERE categoriaId = :categoriaId")
+    suspend fun quitarCategoria(categoriaId: Long)
+
     // Cuántos productos usan esta foto (las ventas parciales comparten las fotos del producto original)
     @Query("SELECT COUNT(*) FROM producto WHERE fotoPath = :nombre OR foto2 = :nombre OR foto3 = :nombre")
     suspend fun contarUsosFoto(nombre: String): Int
@@ -147,7 +151,19 @@ interface CategoriaDao {
 
     @Query("SELECT id FROM categoria WHERE nombre = :nombre COLLATE NOCASE LIMIT 1")
     suspend fun idPorNombre(nombre: String): Long?
+
+    @Query("UPDATE categoria SET nombre = :nombre WHERE id = :id")
+    suspend fun renombrar(id: Long, nombre: String)
+
+    @Query("DELETE FROM categoria WHERE id = :id")
+    suspend fun eliminar(id: Long)
+
+    // Cuántos productos tiene cada categoría (para mostrarlo al gestionarlas)
+    @Query("SELECT categoriaId AS categoriaId, COUNT(*) AS total FROM producto WHERE categoriaId IS NOT NULL AND eliminadoEn IS NULL GROUP BY categoriaId")
+    fun observarConteos(): Flow<List<ConteoCategoria>>
 }
+
+data class ConteoCategoria(val categoriaId: Long, val total: Int)
 
 @Dao
 interface MedioPagoDao {

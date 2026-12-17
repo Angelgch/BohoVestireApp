@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 enum class FiltroProductos(val etiqueta: String) {
     STOCK("En stock"), VENDIDOS("Vendidos"), TODOS("Todos")
@@ -30,6 +31,10 @@ class ProductosViewModel(private val repo: BohoRepository, private val ajustes: 
 
     private val _ordenAntiguos = MutableStateFlow(false) // true = los que llevan más tiempo primero
     val ordenAntiguos: StateFlow<Boolean> = _ordenAntiguos.asStateFlow()
+
+    /** Cuántos productos tiene cada categoría. */
+    val conteos: StateFlow<Map<Long, Int>> =
+        repo.conteoCategorias().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     val categorias: StateFlow<List<Categoria>> =
         repo.categorias().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -67,6 +72,18 @@ class ProductosViewModel(private val repo: BohoRepository, private val ajustes: 
     fun onBusqueda(texto: String) { _busqueda.value = texto }
     fun onFiltro(filtro: FiltroProductos) { _filtro.value = filtro }
     fun onCategoria(id: Long?) { _categoria.value = id }
+
+    /** `resultado` recibe false si el nombre está vacío o ya existe. */
+    fun renombrarCategoria(id: Long, nombre: String, resultado: (Boolean) -> Unit) {
+        viewModelScope.launch { resultado(repo.renombrarCategoria(id, nombre)) }
+    }
+
+    fun eliminarCategoria(id: Long) {
+        viewModelScope.launch {
+            repo.eliminarCategoria(id)
+            if (_categoria.value == id) _categoria.value = null // si estaba filtrando por ella, vuelve a "Todas"
+        }
+    }
     fun onOrdenAntiguos(activo: Boolean) { _ordenAntiguos.value = activo }
     fun cambiarPorcentaje(valor: Int) = ajustes.setPorcentajePorDefecto(valor)
 }

@@ -3,6 +3,7 @@ package com.boho.vestire.data
 import androidx.room.withTransaction
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
 /**
@@ -100,6 +101,28 @@ class BohoRepository(private val db: BohoDatabase) {
 
     // ---------- Categorías ----------
     fun categorias(): Flow<List<Categoria>> = categoriasDao.observarTodas()
+
+    /** id de la categoría -> cuántos productos tiene. */
+    fun conteoCategorias(): Flow<Map<Long, Int>> =
+        categoriasDao.observarConteos().map { lista -> lista.associate { it.categoriaId to it.total } }
+
+    /** Cambia el nombre. Devuelve false si está vacío o si ya existe OTRA categoría con ese nombre. */
+    suspend fun renombrarCategoria(id: Long, nombre: String): Boolean {
+        val limpio = nombre.trim()
+        if (limpio.isEmpty()) return false
+        val existente = categoriasDao.idPorNombre(limpio)
+        if (existente != null && existente != id) return false
+        categoriasDao.renombrar(id, limpio)
+        return true
+    }
+
+    /** Borra la categoría; sus productos se quedan, pero sin categoría. */
+    suspend fun eliminarCategoria(id: Long) {
+        db.withTransaction {
+            productos.quitarCategoria(id)
+            categoriasDao.eliminar(id)
+        }
+    }
 
     /** Crea la categoría; si ya existe una con ese nombre, devuelve la que ya estaba. */
     suspend fun crearCategoria(nombre: String): Long {
