@@ -83,11 +83,12 @@ fun PagoDialog(
 
 /** Elegir un producto del stock y ponerle el precio final al que se lo vende al cliente. */
 @Composable
-fun VenderDialog(stock: List<Producto>, onVender: (Producto, Long) -> Unit, onCerrar: () -> Unit) {
+fun VenderDialog(stock: List<Producto>, onVender: (Producto, Long, Int) -> Unit, onCerrar: () -> Unit) {
     val c = Boho.colors
     var busqueda by remember { mutableStateOf("") }
     var elegido by remember { mutableStateOf<Producto?>(null) }
     var precio by remember { mutableStateOf("") }
+    var cantidadTxt by remember { mutableStateOf("1") }
     var error by remember { mutableStateOf<String?>(null) }
 
     Dialog(onDismissRequest = onCerrar, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -111,14 +112,14 @@ fun VenderDialog(stock: List<Producto>, onVender: (Producto, Long) -> Unit, onCe
                     items(lista, key = { it.id }) { p ->
                         Row(
                             Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(10.dp))
-                                .clickable { elegido = p; precio = centimosATexto(p.precioVenta) }.padding(4.dp),
+                                .clickable { elegido = p; precio = centimosATexto(p.precioVenta); cantidadTxt = "1" }.padding(4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             FotoImagen(p.fotoPath, p.nombre, Modifier.size(48.dp).clip(RoundedCornerShape(10.dp)), p.nombre.take(1).uppercase())
                             Column(Modifier.weight(1f)) {
                                 Text(p.nombre, style = MaterialTheme.typography.titleMedium, color = c.ink, maxLines = 1)
-                                Text(formatSoles(p.precioVenta), style = MaterialTheme.typography.labelSmall, color = c.mute)
+                                Text(formatSoles(p.precioVenta) + if (p.cantidad > 1) " · ${p.cantidad} disponibles" else "", style = MaterialTheme.typography.labelSmall, color = c.mute)
                             }
                         }
                     }
@@ -127,7 +128,13 @@ fun VenderDialog(stock: List<Producto>, onVender: (Producto, Long) -> Unit, onCe
             } else {
                 Text(e.nombre, style = MaterialTheme.typography.titleMedium, color = c.ink)
                 Text("Lo compraste a ${formatSoles(e.precioCompra)}.", style = MaterialTheme.typography.labelSmall, color = c.mute)
-                BohoTextField(precio, { precio = it; error = null }, "Precio al que se lo vendes", Modifier.fillMaxWidth(), KeyboardType.Decimal, prefijo = "S/")
+                BohoTextField(precio, { precio = it; error = null }, "Precio al que se lo vendes (c/u)", Modifier.fillMaxWidth(), KeyboardType.Decimal, prefijo = "S/")
+                if (e.cantidad > 1) {
+                    BohoTextField(
+                        cantidadTxt, { cantidadTxt = it.filter(Char::isDigit).take(4); error = null },
+                        "Cantidad a vender (hay ${e.cantidad})", Modifier.fillMaxWidth(), KeyboardType.Number,
+                    )
+                }
                 val p = solesACentimos(precio)
                 if (p != null && p < e.precioCompra) {
                     Text("Estás vendiendo por debajo de lo que pagaste.", style = MaterialTheme.typography.labelSmall, color = c.debt)
@@ -136,7 +143,10 @@ fun VenderDialog(stock: List<Producto>, onVender: (Producto, Long) -> Unit, onCe
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     BohoButton("Atrás", { elegido = null }, Modifier.weight(1f), relleno = false)
                     BohoButton("Vender", {
-                        if (p == null || p < 0) error = "Escribe el precio de venta" else onVender(e, p)
+                        val n = if (e.cantidad > 1) (cantidadTxt.toIntOrNull() ?: 0) else 1
+                        if (p == null || p < 0) error = "Escribe el precio de venta"
+                        else if (n < 1 || n > e.cantidad) error = "Puedes vender de 1 a ${e.cantidad}"
+                        else onVender(e, p, n)
                     }, Modifier.weight(1f))
                 }
             }
@@ -153,7 +163,7 @@ fun ProductoVendidoDialog(
     onCerrar: () -> Unit,
 ) {
     val c = Boho.colors
-    var precio by remember { mutableStateOf(centimosATexto(item.precio)) }
+    var precio by remember { mutableStateOf(centimosATexto(item.producto.precioVendido ?: 0L)) } // precio por unidad
     var error by remember { mutableStateOf<String?>(null) }
     val estado = when (item.estado) {
         EstadoPago.PAGADO -> "Pagado"
@@ -163,11 +173,11 @@ fun ProductoVendidoDialog(
     AlertDialog(
         onDismissRequest = onCerrar,
         containerColor = c.card,
-        title = { Text(item.producto.nombre, style = MaterialTheme.typography.titleMedium, color = c.ink) },
+        title = { Text(if (item.producto.cantidad > 1) "${item.producto.nombre} ×${item.producto.cantidad}" else item.producto.nombre, style = MaterialTheme.typography.titleMedium, color = c.ink) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(estado, style = MaterialTheme.typography.labelSmall, color = c.mute)
-                BohoTextField(precio, { precio = it; error = null }, "Precio vendido", Modifier.fillMaxWidth(), KeyboardType.Decimal, prefijo = "S/")
+                BohoTextField(precio, { precio = it; error = null }, if (item.producto.cantidad > 1) "Precio por unidad" else "Precio vendido", Modifier.fillMaxWidth(), KeyboardType.Decimal, prefijo = "S/")
                 error?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = c.debt) }
                 TextButton(onClick = onDevolver) { Text("Devolver al stock", color = c.debt) }
             }

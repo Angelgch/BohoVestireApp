@@ -44,8 +44,9 @@ fun VenderAClienteDialog(
     nombreProducto: String,
     precioCompra: Long,
     precioInicial: Long,
+    disponibles: Int,
     onCrearCliente: (String, (Long) -> Unit) -> Unit,
-    onVender: (clienteId: Long, precio: Long) -> Unit,
+    onVender: (clienteId: Long, precio: Long, cantidad: Int) -> Unit,
     onCerrar: () -> Unit,
 ) {
     val c = Boho.colors
@@ -55,6 +56,7 @@ fun VenderAClienteDialog(
     var clienteId by remember { mutableStateOf(0L) }
     var clienteNombre by remember { mutableStateOf("") }
     var precio by remember { mutableStateOf(if (precioInicial > 0) centimosATexto(precioInicial) else "") }
+    var cantidadTxt by remember { mutableStateOf("1") }
     var error by remember { mutableStateOf<String?>(null) }
 
     Dialog(onDismissRequest = onCerrar, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -122,7 +124,13 @@ fun VenderAClienteDialog(
                 PasoVenta.PRECIO -> {
                     Text("Vender a $clienteNombre", style = MaterialTheme.typography.titleMedium, color = c.ink)
                     Text("Lo compraste a ${formatSoles(precioCompra)}.", style = MaterialTheme.typography.labelSmall, color = c.mute)
-                    BohoTextField(precio, { precio = it; error = null }, "Precio al que se lo vendes", Modifier.fillMaxWidth(), KeyboardType.Decimal, prefijo = "S/")
+                    BohoTextField(precio, { precio = it; error = null }, "Precio al que se lo vendes (c/u)", Modifier.fillMaxWidth(), KeyboardType.Decimal, prefijo = "S/")
+                    if (disponibles > 1) {
+                        BohoTextField(
+                            cantidadTxt, { cantidadTxt = it.filter(Char::isDigit).take(4); error = null },
+                            "Cantidad a vender (hay $disponibles)", Modifier.fillMaxWidth(), KeyboardType.Number,
+                        )
+                    }
                     val p = solesACentimos(precio)
                     if (p != null && p < precioCompra) {
                         Text("Estás vendiendo por debajo de lo que pagaste.", style = MaterialTheme.typography.labelSmall, color = c.debt)
@@ -131,7 +139,10 @@ fun VenderAClienteDialog(
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         BohoButton("Atrás", { paso = PasoVenta.LISTA }, Modifier.weight(1f), relleno = false)
                         BohoButton("Vender", {
-                            if (p == null || p < 0) error = "Escribe el precio de venta" else onVender(clienteId, p)
+                            val n = if (disponibles > 1) (cantidadTxt.toIntOrNull() ?: 0) else 1
+                            if (p == null || p < 0) error = "Escribe el precio de venta"
+                            else if (n < 1 || n > disponibles) error = "Puedes vender de 1 a $disponibles"
+                            else onVender(clienteId, p, n)
                         }, Modifier.weight(1f))
                     }
                 }

@@ -82,7 +82,7 @@ fun calcularResumen(
     val barras = tramos.map { t ->
         Barra(
             t.etiqueta,
-            gastado = productos.filter { enTramo(dia(it.creadoEn), t) }.sumOf { it.precioCompra },
+            gastado = productos.filter { enTramo(dia(it.creadoEn), t) }.sumOf { it.precioCompra * it.cantidad },
             cobrado = pagos.filter { enTramo(dia(it.fecha), t) }.sumOf { it.monto },
         )
     }
@@ -90,7 +90,7 @@ fun calcularResumen(
     val vendidos = productos.filter { p ->
         p.clienteId != null && p.precioVendido != null && p.fechaVenta?.let { enRango(dia(it)) } == true
     }
-    fun gananciaDe(p: Producto) = (p.precioVendido ?: 0L) - p.precioCompra
+    fun gananciaDe(p: Producto) = ((p.precioVendido ?: 0L) - p.precioCompra) * p.cantidad
 
     return ResumenPeriodo(
         titulo = titulo,
@@ -98,7 +98,10 @@ fun calcularResumen(
         totalGastado = barras.sumOf { it.gastado },
         totalCobrado = barras.sumOf { it.cobrado },
         ganancia = vendidos.sumOf { gananciaDe(it) },
-        porProducto = vendidos.map { it.nombre to gananciaDe(it) }.sortedByDescending { it.second }.take(5),
+        // Si vendió el mismo producto varias veces, se junta en una sola línea
+        porProducto = vendidos.groupBy { it.nombre.trim().lowercase() }
+            .map { (_, lista) -> lista.first().nombre to lista.sumOf { gananciaDe(it) } }
+            .sortedByDescending { it.second }.take(5),
         porCliente = vendidos.groupBy { it.clienteId }
             .map { (id, lista) -> (nombresClientes[id] ?: "Cliente") to lista.sumOf { gananciaDe(it) } }
             .sortedByDescending { it.second }.take(5),

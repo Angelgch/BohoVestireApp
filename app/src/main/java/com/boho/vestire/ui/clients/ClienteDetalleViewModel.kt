@@ -39,8 +39,8 @@ class ClienteDetalleViewModel(private val repo: BohoRepository, private val clie
         viewModelScope.launch { repo.eliminarPago(pago.id) }
     }
 
-    fun vender(producto: Producto, precio: Long) {
-        viewModelScope.launch { repo.venderProducto(producto.id, clienteId, precio) }
+    fun vender(producto: Producto, precio: Long, cantidad: Int) {
+        viewModelScope.launch { repo.venderProducto(producto.id, clienteId, precio, cantidad) }
     }
 
     fun cambiarPrecioVendido(producto: Producto, precio: Long) {

@@ -34,6 +34,8 @@ data class ProductoFormState(
     val ventaManual: Boolean = false, // true = ella escribió el precio; ya no lo recalculamos
     val error: String? = null,
     val puedeVender: Boolean = false, // producto ya guardado y todavía en stock
+    val cantidad: String = "1",      // unidades iguales que tiene en stock
+    val disponibles: Int = 1,         // unidades guardadas (las que se pueden vender)
     val yaVendido: Boolean = false,
 )
 
@@ -71,6 +73,7 @@ class ProductoFormViewModel(
                         venta = centimosATexto(p.precioVenta), ventaManual = true,
                         puedeVender = p.clienteId == null, yaVendido = p.clienteId != null,
                         categoriaId = p.categoriaId, creadoEn = p.creadoEn,
+                        cantidad = p.cantidad.toString(), disponibles = p.cantidad,
                     )
                 }
             }
@@ -98,6 +101,8 @@ class ProductoFormViewModel(
             _estado.update { it.copy(categoriaId = id) }
         }
     }
+
+    fun onCantidad(t: String) = _estado.update { it.copy(cantidad = t.filter(Char::isDigit).take(4), error = null) }
 
     fun onVenta(t: String) = _estado.update { it.copy(venta = t, ventaManual = true, error = null) }
 
@@ -159,6 +164,7 @@ class ProductoFormViewModel(
         val compra = solesACentimos(s.compra)
         val venta = solesACentimos(s.venta)
         val pct = s.porcentaje.toIntOrNull() ?: 0
+        val cant = (s.cantidad.toIntOrNull() ?: 1).coerceIn(1, 9999)
         if (s.nombre.isBlank()) { _estado.update { it.copy(error = "Escribe el nombre del producto") }; return }
         if (compra == null || compra < 0) { _estado.update { it.copy(error = "Escribe el precio de compra") }; return }
         if (venta == null || venta < 0) { _estado.update { it.copy(error = "Escribe el precio de venta") }; return }
@@ -172,26 +178,27 @@ class ProductoFormViewModel(
                 repo.crearProducto(
                     Producto(
                         nombre = s.nombre.trim(), fotoPath = foto1, foto2 = foto2, foto3 = foto3, categoriaId = s.categoriaId,
-                        precioCompra = compra, porcentaje = pct, precioVenta = venta,
+                        cantidad = cant, precioCompra = compra, porcentaje = pct, precioVenta = venta,
                     ),
                 )
             } else {
                 repo.actualizarProducto(
                     o.copy(
                         nombre = s.nombre.trim(), fotoPath = foto1, foto2 = foto2, foto3 = foto3, categoriaId = s.categoriaId,
+                        cantidad = if (s.yaVendido) o.cantidad else cant, // lo ya vendido no cambia de cantidad
                         precioCompra = compra, porcentaje = pct, precioVenta = venta,
                     ),
                 )
-                fotosOriginales.filter { it !in s.fotos }.forEach { Imagenes.borrar(appContext, it) } // las que quitó
+                fotosOriginales.filter { it !in s.fotos }.forEach { if (!repo.fotoEnUso(it)) Imagenes.borrar(appContext, it) } // las que quitó (si otra venta no las usa)
             }
             onListo()
         }
     }
 
     /** Vende este producto al cliente indicado (se guarda la fecha y el precio final). */
-    fun vender(clienteId: Long, precio: Long, onListo: () -> Unit) {
+    fun vender(clienteId: Long, precio: Long, cantidad: Int, onListo: () -> Unit) {
         val o = original ?: return
-        viewModelScope.launch { repo.venderProducto(o.id, clienteId, precio); onListo() }
+        viewModelScope.launch { repo.venderProducto(o.id, clienteId, precio, cantidad); onListo() }
     }
 
     /** Crea un cliente nuevo desde el diálogo de venta y entrega su id. */

@@ -4,7 +4,7 @@ enum class EstadoPago { PAGADO, PARCIAL, PENDIENTE }
 
 data class ProductoConEstado(
     val producto: Producto,
-    val precio: Long,   // precio al que se vendió
+    val precio: Long,   // total de esta venta (unidades x precio por unidad)
     val pagado: Long,   // cuánto de ese precio ya está cubierto
     val estado: EstadoPago,
 )
@@ -17,7 +17,7 @@ data class ProductoConEstado(
 fun asignarPagos(productos: List<Producto>, totalPagado: Long): List<ProductoConEstado> {
     var restante = totalPagado.coerceAtLeast(0L)
     return productos.map { p ->
-        val precio = p.precioVendido ?: 0L
+        val precio = (p.precioVendido ?: 0L) * p.cantidad // total de este registro (unidades x precio por unidad)
         val cubierto = minOf(restante, precio)
         restante -= cubierto
         val estado = when {

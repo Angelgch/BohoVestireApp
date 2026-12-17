@@ -263,8 +263,14 @@ private fun ProductoCard(p: Producto, alAbrir: () -> Unit, alMantener: () -> Uni
                 color = if (dias >= DIAS_ALERTA_STOCK) c.debt else c.mute,
             )
         }
+        val etiquetaEstado = when {
+            p.enStock && p.cantidad > 1 -> "En stock · ${p.cantidad} unid."
+            p.enStock -> "En stock"
+            p.cantidad > 1 -> "Vendido ×${p.cantidad}"
+            else -> "Vendido"
+        }
         Text(
-            if (p.enStock) "En stock" else "Vendido",
+            etiquetaEstado,
             style = MaterialTheme.typography.labelSmall, color = c.ink,
             modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(c.chip).padding(horizontal = 8.dp, vertical = 3.dp),
         )

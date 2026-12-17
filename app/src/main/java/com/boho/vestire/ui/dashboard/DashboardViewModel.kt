@@ -33,7 +33,7 @@ class DashboardViewModel(private val repo: BohoRepository) : ViewModel() {
         DashboardDatos(
             porCobrar = clientes.sumOf { it.saldo.coerceAtLeast(0L) },
             cobradoMes = mes.totalCobrado,
-            invertidoStock = productos.filter { it.clienteId == null }.sumOf { it.precioCompra },
+            invertidoStock = productos.filter { it.clienteId == null }.sumOf { it.precioCompra * it.cantidad },
             gananciaMes = mes.ganancia,
             barrasMes = mes.barras,
             deudores = clientes.filter { it.saldo > 0 }.sortedByDescending { it.saldo }.take(3),

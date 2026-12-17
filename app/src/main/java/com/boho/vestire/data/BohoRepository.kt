@@ -60,10 +60,39 @@ class BohoRepository(private val db: BohoDatabase) {
     suspend fun eliminarProducto(id: Long) = productos.marcarEliminado(id, ahora())
     suspend fun restaurarProducto(id: Long) = productos.restaurar(id)
 
-    suspend fun venderProducto(productoId: Long, clienteId: Long, precioFinal: Long) =
-        productos.vender(productoId, clienteId, precioFinal, ahora())
+    /**
+     * Vende `cantidad` unidades (a `precioFinal` cada una). Si se vende todo, el producto pasa a "vendido".
+     * Si quedan unidades, el producto sigue en stock con menos cantidad y se crea un registro aparte con lo vendido.
+     */
+    suspend fun venderProducto(productoId: Long, clienteId: Long, precioFinal: Long, cantidad: Int = 1) {
+        db.withTransaction {
+            val p = productos.obtener(productoId) ?: return@withTransaction
+            val venta = dividirVenta(p, cantidad, clienteId, precioFinal, ahora())
+            if (venta.restante == null) {
+                productos.actualizar(venta.vendido)
+            } else {
+                productos.actualizar(venta.restante)
+                productos.insertar(venta.vendido)
+            }
+        }
+    }
 
-    suspend fun devolverAStock(productoId: Long) = productos.devolverAStock(productoId)
+    /** Devuelve lo vendido al stock. Si el producto original sigue en stock, las unidades se suman a él. */
+    suspend fun devolverAStock(productoId: Long) {
+        db.withTransaction {
+            val p = productos.obtener(productoId) ?: return@withTransaction
+            val raiz = p.origenId?.let { productos.obtener(it) }
+            if (raiz != null && raiz.id != p.id && raiz.clienteId == null && raiz.eliminadoEn == null) {
+                productos.actualizar(raiz.copy(cantidad = raiz.cantidad + p.cantidad))
+                productos.borrar(p.id)
+            } else {
+                productos.devolverAStock(productoId)
+            }
+        }
+    }
+
+    /** true si algún producto todavía usa esa foto (para no borrar el archivo). */
+    suspend fun fotoEnUso(nombre: String): Boolean = productos.contarUsosFoto(nombre) > 0
 
     // ---------- Medios de pago ----------
     fun mediosPago(): Flow<List<MedioPago>> = mediosDao.observarTodos()

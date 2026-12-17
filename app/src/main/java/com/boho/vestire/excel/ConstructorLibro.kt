@@ -64,9 +64,9 @@ fun construirLibro(
 }
 
 private fun hojaProductos(libro: LibroXlsx, datos: DatosExport, fotos: Fotos, nombres: Map<Long, String>) {
-    val h = libro.hoja("Productos", listOf(13.0, 28.0, 14.0, 12.0, 14.0, 12.0, 22.0, 16.0, 18.0, 18.0, 18.0))
+    val h = libro.hoja("Productos", listOf(13.0, 28.0, 10.0, 14.0, 12.0, 14.0, 12.0, 22.0, 16.0, 18.0, 18.0, 18.0))
     h.fila(
-        encabezado("Foto", "Producto", "Precio compra", "Ganancia %", "Precio venta", "Estado", "Cliente", "Precio vendido", "Ganancia (real o estimada)", "Registrado", "Vendido el"),
+        encabezado("Foto", "Producto", "Cantidad", "Compra (c/u)", "Ganancia %", "Venta (c/u)", "Estado", "Cliente", "Vendido a (c/u)", "Ganancia total (real o estimada)", "Registrado", "Vendido el"),
         32.0,
     )
     datos.productos.sortedByDescending { it.creadoEn }.forEach { p ->
@@ -76,13 +76,14 @@ private fun hojaProductos(libro: LibroXlsx, datos: DatosExport, fotos: Fotos, no
             listOf(
                 Vacia,
                 Texto(p.nombre),
+                Numero(p.cantidad.toDouble()),
                 din(p.precioCompra),
                 Numero(p.porcentaje.toDouble(), Estilo.PORCENTAJE),
                 din(p.precioVenta),
                 Texto(if (vendido) "Vendido" else "En stock"),
                 p.clienteId?.let { id -> Texto(nombres[id] ?: "") } ?: Vacia,
                 p.precioVendido?.let { din(it) } ?: Vacia,
-                din(precioFinal - p.precioCompra),
+                din((precioFinal - p.precioCompra) * p.cantidad),
                 fecha(p.creadoEn),
                 p.fechaVenta?.let { fecha(it) } ?: Vacia,
             ),
@@ -139,7 +140,7 @@ private fun hojaListas(libro: LibroXlsx, datos: DatosExport, fotos: Fotos) {
         asignarPagos(suyos, cs.totalPagado).forEach { item ->
             val fila = h.fila(
                 listOf(
-                    Vacia, Texto(item.producto.nombre), din(item.precio), din(item.pagado),
+                    Vacia, Texto(if (item.producto.cantidad > 1) "${item.producto.nombre} ×${item.producto.cantidad}" else item.producto.nombre), din(item.precio), din(item.pagado),
                     Texto(
                         when (item.estado) {
                             EstadoPago.PAGADO -> "Pagado"
@@ -170,16 +171,16 @@ private fun hojaResumen(libro: LibroXlsx, datos: DatosExport, ahora: Long) {
     val h = libro.hoja("Resumen", listOf(36.0, 20.0), congelarEncabezado = false)
     val vendidos = datos.productos.filter { it.clienteId != null }
     val enStock = datos.productos.filter { it.clienteId == null }
-    h.fila(listOf(Texto("Boho Vestire · Resumen", Estilo.TITULO)), 28.0)
+    h.fila(listOf(Texto("Boho Store · Resumen", Estilo.TITULO)), 28.0)
     h.fila(listOf(Texto("Generado el"), fecha(ahora)))
     h.fila(listOf())
-    h.fila(listOf(Texto("Invertido en stock (sin vender)"), din(enStock.sumOf { it.precioCompra }, Estilo.DINERO_NEGRITA)))
-    h.fila(listOf(Texto("Total vendido"), din(vendidos.sumOf { it.precioVendido ?: 0L }, Estilo.DINERO_NEGRITA)))
+    h.fila(listOf(Texto("Invertido en stock (sin vender)"), din(enStock.sumOf { it.precioCompra * it.cantidad }, Estilo.DINERO_NEGRITA)))
+    h.fila(listOf(Texto("Total vendido"), din(vendidos.sumOf { (it.precioVendido ?: 0L) * it.cantidad }, Estilo.DINERO_NEGRITA)))
     h.fila(listOf(Texto("Total cobrado"), din(datos.pagos.sumOf { it.monto }, Estilo.DINERO_NEGRITA)))
     h.fila(listOf(Texto("Por cobrar"), din(datos.clientes.sumOf { it.saldo.coerceAtLeast(0L) }, Estilo.DINERO_NEGRITA)))
-    h.fila(listOf(Texto("Ganancia en ventas"), din(vendidos.sumOf { (it.precioVendido ?: 0L) - it.precioCompra }, Estilo.DINERO_NEGRITA)))
+    h.fila(listOf(Texto("Ganancia en ventas"), din(vendidos.sumOf { ((it.precioVendido ?: 0L) - it.precioCompra) * it.cantidad }, Estilo.DINERO_NEGRITA)))
     h.fila(listOf())
-    h.fila(listOf(Texto("Productos en stock"), Numero(enStock.size.toDouble())))
-    h.fila(listOf(Texto("Productos vendidos"), Numero(vendidos.size.toDouble())))
+    h.fila(listOf(Texto("Unidades en stock"), Numero(enStock.sumOf { it.cantidad }.toDouble())))
+    h.fila(listOf(Texto("Unidades vendidas"), Numero(vendidos.sumOf { it.cantidad }.toDouble())))
     h.fila(listOf(Texto("Clientes"), Numero(datos.clientes.size.toDouble())))
 }

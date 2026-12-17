@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.Flow
 
 internal const val SELECT_CLIENTE_CON_SALDO = """
     SELECT c.*,
-      COALESCE((SELECT SUM(p.precioVendido) FROM producto p
+      COALESCE((SELECT SUM(p.precioVendido * p.cantidad) FROM producto p
                 WHERE p.clienteId = c.id AND p.eliminadoEn IS NULL), 0) AS totalVendido,
       COALESCE((SELECT SUM(g.monto) FROM pago g
                 WHERE g.clienteId = c.id AND g.eliminadoEn IS NULL), 0) AS totalPagado
@@ -94,6 +94,13 @@ interface ProductoDao {
 
     @Query("DELETE FROM producto WHERE eliminadoEn IS NOT NULL AND eliminadoEn < :limite")
     suspend fun borrarVencidos(limite: Long)
+
+    @Query("DELETE FROM producto WHERE id = :id")
+    suspend fun borrar(id: Long)
+
+    // Cuántos productos usan esta foto (las ventas parciales comparten las fotos del producto original)
+    @Query("SELECT COUNT(*) FROM producto WHERE fotoPath = :nombre OR foto2 = :nombre OR foto3 = :nombre")
+    suspend fun contarUsosFoto(nombre: String): Int
 }
 
 @Dao

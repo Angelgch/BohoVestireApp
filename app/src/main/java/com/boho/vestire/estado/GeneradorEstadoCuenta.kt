@@ -174,7 +174,7 @@ private class Plantilla(
 
         // ---------- Encabezado ----------
         if (c != null) logo?.let { imagenRedondeada(c, it, izq, y, 112f, 28f) }
-        c?.drawText("BOHO.vestire", izq + 140f, y + 50f, pMarca)
+        c?.drawText("BOHO.store", izq + 140f, y + 50f, pMarca)
         c?.drawText("Estado de cuenta", izq + 140f, y + 96f, pSub)
         c?.drawText(
             LocalDate.now().format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.forLanguageTag("es-PE"))),
@@ -244,7 +244,7 @@ private class Plantilla(
             }
             val precio = dinero(item.precio)
             val disponible = ancho - lado - 28f - pPrecio.measureText(precio) - 24f
-            c?.drawText(recortar(p.nombre, pProducto, disponible), izq + lado + 28f, y + 38f, pProducto)
+            c?.drawText(recortar(if (p.cantidad > 1) "${p.nombre} ×${p.cantidad}" else p.nombre, pProducto, disponible), izq + lado + 28f, y + 38f, pProducto)
             c?.drawText(precio, der, y + 38f, pPrecio)
             val (textoEstado, colorEstado) = when (item.estado) {
                 EstadoPago.PAGADO -> "Pagado" to colOk
@@ -284,7 +284,7 @@ private class Plantilla(
         y += 24f
         linea(c, y, colLinea)
         y += 60f
-        c?.drawText("Gracias por tu confianza · Boho Vestire", ANCHO / 2f, y, pPie)
+        c?.drawText("Gracias por tu confianza · Boho Store", ANCHO / 2f, y, pPie)
         return (y + MARGEN).toInt()
     }
 

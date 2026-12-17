@@ -1,5 +1,6 @@
 package com.boho.vestire.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.ForeignKey
@@ -41,6 +42,8 @@ data class Producto(
     val foto2: String? = null,       // fotos extra (máximo 3 en total)
     val foto3: String? = null,
     val categoriaId: Long? = null,   // categoría del producto (ropa, accesorios...)
+    @ColumnInfo(defaultValue = "1") val cantidad: Int = 1, // unidades iguales (en stock) o unidades vendidas (si ya se vendió)
+    val origenId: Long? = null,      // si nació de dividir una venta: el producto de donde salió
     val precioCompra: Long,          // lo que pagó ella
     val porcentaje: Int,             // % usado para sugerir el precio
     val precioVenta: Long,           // precio al que quiere vender

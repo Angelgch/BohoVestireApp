@@ -122,7 +122,7 @@ fun ClienteDetalleScreen(clienteId: Long, onVolver: () -> Unit, onEditar: () -> 
                                 putExtra(Intent.EXTRA_STREAM, uri)
                                 putExtra(
                                     Intent.EXTRA_TEXT,
-                                    "Estado de cuenta · Boho Vestire\n" +
+                                    "Estado de cuenta · Boho Store\n" +
                                             if (cs.saldo > 0) "Saldo pendiente: ${formatSoles(cs.saldo, ocultable = false)}" else "Estás al día, ¡gracias!",
                                 )
                                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -173,7 +173,7 @@ fun ClienteDetalleScreen(clienteId: Long, onVolver: () -> Unit, onEditar: () -> 
     if (vender) {
         VenderDialog(
             stock = stock,
-            onVender = { producto, precio -> vm.vender(producto, precio); vender = false },
+            onVender = { producto, precio, cantidad -> vm.vender(producto, precio, cantidad); vender = false },
             onCerrar = { vender = false },
         )
     }
@@ -211,7 +211,7 @@ private fun ProductoFila(item: ProductoConEstado, onClick: () -> Unit) {
     ) {
         FotoImagen(p.fotoPath, p.nombre, Modifier.size(48.dp).clip(RoundedCornerShape(10.dp)), p.nombre.take(1).uppercase())
         Column(Modifier.weight(1f)) {
-            Text(p.nombre, style = MaterialTheme.typography.titleMedium, color = c.ink, maxLines = 1)
+            Text(if (p.cantidad > 1) "${p.nombre} ×${p.cantidad}" else p.nombre, style = MaterialTheme.typography.titleMedium, color = c.ink, maxLines = 1)
             Text(
                 if (item.estado == EstadoPago.PARCIAL) "Pagado ${formatSoles(item.pagado)} de ${formatSoles(item.precio)}" else formatSoles(item.precio),
                 style = MaterialTheme.typography.labelSmall, color = c.mute,

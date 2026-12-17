@@ -116,6 +116,10 @@ fun ProductoFormScreen(productoId: Long?, onTerminar: () -> Unit) {
 
         BohoTextField(s.nombre, vm::onNombre, "Nombre del producto", Modifier.fillMaxWidth())
         CampoCategoria(categorias, s.categoriaId, vm::onCategoria, vm::crearCategoria)
+        // Unidades iguales (misma prenda y talla). Si son tallas distintas, son productos distintos.
+        if (!s.yaVendido) {
+            BohoTextField(s.cantidad, vm::onCantidad, "Cantidad (unidades iguales)", Modifier.fillMaxWidth(), KeyboardType.Number)
+        }
         if (s.puedeVender && s.creadoEn > 0) {
             val dias = diasEnStock(s.creadoEn)
             val alerta = dias >= DIAS_ALERTA_STOCK
@@ -197,8 +201,9 @@ fun ProductoFormScreen(productoId: Long?, onTerminar: () -> Unit) {
             nombreProducto = s.nombre,
             precioCompra = compra ?: 0L,
             precioInicial = venta ?: 0L,
+            disponibles = s.disponibles,
             onCrearCliente = vm::crearCliente,
-            onVender = { clienteId, precio -> dialogoVender = false; vm.vender(clienteId, precio, onTerminar) },
+            onVender = { clienteId, precio, cantidad -> dialogoVender = false; vm.vender(clienteId, precio, cantidad, onTerminar) },
             onCerrar = { dialogoVender = false },
         )
     }

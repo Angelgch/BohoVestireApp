@@ -9,7 +9,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [Cliente::class, Producto::class, Pago::class, Categoria::class, MedioPago::class],
-    version = 4,
+    version = 5,
     exportSchema = true,
 )
 abstract class BohoDatabase : RoomDatabase() {
@@ -55,9 +55,17 @@ abstract class BohoDatabase : RoomDatabase() {
             }
         }
 
+        /** Versión 4 -> 5: los productos tienen cantidad (todos los que ya existían quedan en 1). */
+        private val MIGRACION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE producto ADD COLUMN cantidad INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("ALTER TABLE producto ADD COLUMN origenId INTEGER")
+            }
+        }
+
         fun crear(context: Context): BohoDatabase =
             Room.databaseBuilder(context.applicationContext, BohoDatabase::class.java, "boho.db")
-                .addMigrations(MIGRACION_1_2, MIGRACION_2_3, MIGRACION_3_4)
+                .addMigrations(MIGRACION_1_2, MIGRACION_2_3, MIGRACION_3_4, MIGRACION_4_5)
                 .addCallback(object : RoomDatabase.Callback() {
                     // Instalación nueva: se crean las categorías base
                     override fun onCreate(db: SupportSQLiteDatabase) { insertarCategoriasBase(db) }
