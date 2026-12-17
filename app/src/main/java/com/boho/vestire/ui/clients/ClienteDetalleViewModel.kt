@@ -47,7 +47,7 @@ class ClienteDetalleViewModel(private val repo: BohoRepository, private val clie
         viewModelScope.launch { repo.actualizarProducto(producto.copy(precioVendido = precio)) }
     }
 
-    fun devolverAStock(producto: Producto) {
-        viewModelScope.launch { repo.devolverAStock(producto.id) }
+    fun devolverAStock(producto: Producto, cantidad: Int) {
+        viewModelScope.launch { repo.devolverAStock(producto.id, cantidad) }
     }
 }

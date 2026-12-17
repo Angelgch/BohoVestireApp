@@ -181,7 +181,7 @@ fun ClienteDetalleScreen(clienteId: Long, onVolver: () -> Unit, onEditar: () -> 
         ProductoVendidoDialog(
             item = item,
             onCambiarPrecio = { precio -> vm.cambiarPrecioVendido(item.producto, precio); productoSel = null },
-            onDevolver = { vm.devolverAStock(item.producto); productoSel = null },
+            onDevolver = { cantidad -> vm.devolverAStock(item.producto, cantidad); productoSel = null },
             onCerrar = { productoSel = null },
         )
     }

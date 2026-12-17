@@ -77,17 +77,14 @@ class BohoRepository(private val db: BohoDatabase) {
         }
     }
 
-    /** Devuelve lo vendido al stock. Si el producto original sigue en stock, las unidades se suman a él. */
-    suspend fun devolverAStock(productoId: Long) {
+    /** Devuelve `cantidad` unidades de una venta al stock (por defecto, todas). */
+    suspend fun devolverAStock(productoId: Long, cantidad: Int = Int.MAX_VALUE) {
         db.withTransaction {
             val p = productos.obtener(productoId) ?: return@withTransaction
-            val raiz = p.origenId?.let { productos.obtener(it) }
-            if (raiz != null && raiz.id != p.id && raiz.clienteId == null && raiz.eliminadoEn == null) {
-                productos.actualizar(raiz.copy(cantidad = raiz.cantidad + p.cantidad))
-                productos.borrar(p.id)
-            } else {
-                productos.devolverAStock(productoId)
-            }
+            val plan = planDevolucion(p, cantidad, p.origenId?.let { productos.obtener(it) })
+            plan.actualizar.forEach { productos.actualizar(it) }
+            plan.insertar.forEach { productos.insertar(it) }
+            plan.borrar.forEach { productos.borrar(it) }
         }
     }
 

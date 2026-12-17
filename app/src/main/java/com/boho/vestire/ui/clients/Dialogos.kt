@@ -159,10 +159,12 @@ fun VenderDialog(stock: List<Producto>, onVender: (Producto, Long, Int) -> Unit,
 fun ProductoVendidoDialog(
     item: ProductoConEstado,
     onCambiarPrecio: (Long) -> Unit,
-    onDevolver: () -> Unit,
+    onDevolver: (Int) -> Unit,
     onCerrar: () -> Unit,
 ) {
     val c = Boho.colors
+    var devolviendo by remember { mutableStateOf(false) }
+    var cantidadDev by remember { mutableStateOf(item.producto.cantidad.toString()) }
     var precio by remember { mutableStateOf(centimosATexto(item.producto.precioVendido ?: 0L)) } // precio por unidad
     var error by remember { mutableStateOf<String?>(null) }
     val estado = when (item.estado) {
@@ -177,9 +179,28 @@ fun ProductoVendidoDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(estado, style = MaterialTheme.typography.labelSmall, color = c.mute)
-                BohoTextField(precio, { precio = it; error = null }, if (item.producto.cantidad > 1) "Precio por unidad" else "Precio vendido", Modifier.fillMaxWidth(), KeyboardType.Decimal, prefijo = "S/")
+                if (!devolviendo) {
+                    BohoTextField(precio, { precio = it; error = null }, if (item.producto.cantidad > 1) "Precio por unidad" else "Precio vendido", Modifier.fillMaxWidth(), KeyboardType.Decimal, prefijo = "S/")
+                }
                 error?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = c.debt) }
-                TextButton(onClick = onDevolver) { Text("Devolver al stock", color = c.debt) }
+                if (!devolviendo) {
+                    // Con más de 1 unidad se pregunta cuántas devolver; con 1 se devuelve directo
+                    TextButton(onClick = { if (item.producto.cantidad > 1) devolviendo = true else onDevolver(1) }) {
+                        Text("Devolver al stock", color = c.debt)
+                    }
+                } else {
+                    BohoTextField(
+                        cantidadDev, { cantidadDev = it.filter(Char::isDigit).take(4); error = null },
+                        "¿Cuántas devolver al stock? (1 a ${item.producto.cantidad})", Modifier.fillMaxWidth(), KeyboardType.Number,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        BohoButton("Atrás", { devolviendo = false; error = null }, Modifier.weight(1f), relleno = false)
+                        BohoButton("Devolver", {
+                            val n = cantidadDev.toIntOrNull() ?: 0
+                            if (n < 1 || n > item.producto.cantidad) error = "Escribe un número de 1 a ${item.producto.cantidad}" else onDevolver(n)
+                        }, Modifier.weight(1f))
+                    }
+                }
             }
         },
         confirmButton = {
